@@ -53,14 +53,21 @@ jobs:
       - name: Start Android 12 emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules > /dev/null
-          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm && sudo udevadm settle
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
           manager="$ANDROID_HOME/cmdline-tools/latest/bin"
           image="system-images;android-31;default;x86_64"
           (yes || true) | "$manager/sdkmanager" --install emulator platform-tools "$image" > /dev/null
           echo no | "$manager/avdmanager" create avd --name test --package "$image" --device pixel_4 > /dev/null
+          "$ANDROID_HOME/emulator/emulator" -accel-check
+          df -h "$RUNNER_TEMP" | tail -1
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           nohup "$ANDROID_HOME/emulator/emulator" -avd test -no-window -no-audio -no-boot-anim -no-snapshot \
             -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          # fails at once if it can't start, instead of waiting for it later
+          sleep 20
+          kill -0 $! || { cat "$RUNNER_TEMP/emulator.log"; exit 1; }
 
       # signed with a debug key that Gradle makes for this run
       - run: ./gradlew assembleDebug assembleDebugAndroidTest
@@ -76,4 +83,5 @@ jobs:
       - if: failure()
         run: |
           tail -50 "$RUNNER_TEMP/emulator.log"
-          adb logcat -d -b crash | tail -100
+          timeout 10 adb devices
+          timeout 20 adb logcat -d -b crash | tail -100 || true
