@@ -1,0 +1,262 @@
+package com.via.link
+
+import com.via.link.client.Reason
+import com.via.link.ipc.ChatCodec
+import org.json.JSONArray
+import org.json.JSONException
+import org.json.JSONObject
+import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.io.InputStream
+import java.net.HttpURLConnection
+import java.net.InetAddress
+import java.net.SocketTimeoutException
+import java.net.URL
+import java.net.UnknownHostException
+import java.security.cert.CertificateException
+import java.security.cert.CertificateExpiredException
+import java.security.cert.CertificateNotYetValidException
+import java.security.cert.CertPathValidatorException
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledThreadPoolExecutor
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
+import java.util.concurrent.atomic.AtomicBoolean
+import javax.net.ssl.SSLException
+import javax.net.ssl.SSLPeerUnverifiedException
+
+/** More than the apps get to know, only shown in Via Link's own settings. */
+internal enum class CertificateProblem { NOT_TRUSTED, EXPIRED, WRONG_NAME, NO_HTTPS }
+
+/** Never has the original exception as its cause, because that can contain the server's address or text. */
+internal class BackendException(val reason: Reason, val certificate: CertificateProblem? = null) : Exception(reason.name)
+
+internal class CancelledException : Exception()
+
+internal enum class Health { READY, LOADING }
+
+/** Talks to a llama.cpp server. Only uses GET /health and POST /v1/chat/completions. */
+internal class LlmBackend(
+    private val open: (URL) -> HttpURLConnection = { it.openConnection() as HttpURLConnection },
+    private val resolve: (String) -> Unit = { InetAddress.getAllByName(it) },
+    private val dnsRetryDelayMs: Long = 2500,
+) {
+    fun health(config: LlmConfig, cancellation: Cancellation): Health = retryOnce(cancellation, alsoAfterSending = true) {
+        val response = exchange(config.address.health, config.statusTimeoutMs, config.statusTimeoutMs, null, cancellation)
+        when {
+            response.code == 503 -> Health.LOADING
+            response.code == 200 && response.json()?.opt("status") == "ok" -> Health.READY
+            else -> throw failure(response)
+        }
+    }
+
+    fun chat(config: LlmConfig, request: ChatCodec.Request, cancellation: Cancellation): ChatCodec.Reply {
+        val body = requestBody(config.model, request)
+        val response = retryOnce(cancellation) {
+            exchange(config.address.chat, config.connectTimeoutMs, config.replyTimeoutMs, body, cancellation)
+        }
+        if (response.code != 200) throw failure(response)
+        return parseReply(response)
+    }
+
+    private fun requestBody(model: String, request: ChatCodec.Request): ByteArray {
+        val messages = JSONArray()
+        for (message in request.messages) {
+            messages.put(JSONObject().put("role", message.role.wire).put("content", message.text))
+        }
+        val json = JSONObject()
+            .put("model", model)
+            .put("messages", messages)
+            .put("stream", false)
+            // turns thinking off, models that don't support it ignore this
+            .put("chat_template_kwargs", JSONObject().put("enable_thinking", false))
+        request.options.maxTokens?.let { json.put("max_tokens", it) }
+        request.options.temperature?.let { json.put("temperature", it) }
+        request.options.topP?.let { json.put("top_p", it) }
+        return json.toString().toByteArray()
+    }
+
+    private fun parseReply(response: Response): ChatCodec.Reply {
+        val choice = response.json()?.optJSONArray("choices")?.optJSONObject(0) ?: throw BackendException(Reason.SERVER_ERROR)
+        // reasoning_content is deliberately not read
+        val content = choice.optJSONObject("message")?.opt("content") as? String ?: ""
+        val answer = Reasoning.remove(content)
+        if (answer.isBlank()) throw BackendException(Reason.NO_ANSWER)
+        return ChatCodec.Reply(answer, truncated = choice.opt("finish_reason") == "length")
+    }
+
+    private fun failure(response: Response): BackendException {
+        val error = response.json()?.optJSONObject("error")
+        val message = error?.opt("message") as? String ?: ""
+        val reason = when {
+            response.code in 300..399 -> Reason.REDIRECTED
+            error?.opt("type") == "exceed_context_size_error" -> Reason.CONVERSATION_TOO_LONG
+            // the same problem in older versions, and when the context fills up while answering
+            CONTEXT_MESSAGES.any { message.contains(it, ignoreCase = true) } -> Reason.CONVERSATION_TOO_LONG
+            message.contains("no slot available", ignoreCase = true) -> Reason.BUSY
+            response.code == 503 -> Reason.MODEL_LOADING
+            response.code == 413 -> Reason.TOO_LARGE
+            else -> Reason.SERVER_ERROR
+        }
+        return BackendException(reason)
+    }
+
+    /** Retries only if nothing was sent or if it is a status check, so that no reply is generated twice. */
+    private fun <T> retryOnce(cancellation: Cancellation, alsoAfterSending: Boolean = false, attempt: () -> T): T {
+        try {
+            return attempt()
+        } catch (e: BackendException) {
+            when (e.reason) {
+                // Android remembers a failed lookup for 2 s, so trying again sooner would just repeat it
+                Reason.DNS -> cancellation.sleep(dnsRetryDelayMs)
+                Reason.UNREACHABLE -> cancellation.sleep(minOf(500, dnsRetryDelayMs))
+                Reason.TIMEOUT, Reason.CONNECTION_LOST -> if (!alsoAfterSending) throw e
+                else -> throw e
+            }
+        }
+        if (cancellation.isCancelled) throw CancelledException()
+        return attempt()
+    }
+
+    private class Response(val code: Int, private val body: ByteArray) {
+        fun json(): JSONObject? = try {
+            JSONObject(String(body, Charsets.UTF_8))
+        } catch (_: JSONException) {
+            null
+        }
+    }
+
+    /**
+     * One request. [replyTimeoutMs] is the limit for everything after connecting, not only for each part of the answer.
+     */
+    private fun exchange(url: URL, connectTimeoutMs: Int, replyTimeoutMs: Int, body: ByteArray?, cancellation: Cancellation): Response {
+        if (cancellation.isCancelled) throw CancelledException()
+        lookUp(url.host.removeSurrounding("[", "]"), connectTimeoutMs)
+
+        val connection = open(url)
+        connection.instanceFollowRedirects = false
+        connection.useCaches = false
+        connection.connectTimeout = connectTimeoutMs
+        connection.readTimeout = replyTimeoutMs
+        // never reuse a connection, a stale one would fail after the request was sent
+        connection.setRequestProperty("Connection", "close")
+        connection.setRequestProperty("Accept-Encoding", "identity")
+        connection.setRequestProperty("User-Agent", "ViaLink") // the default contains the phone's model
+        if (body != null) {
+            connection.requestMethod = "POST"
+            connection.doOutput = true
+            connection.setRequestProperty("Content-Type", "application/json")
+            connection.setFixedLengthStreamingMode(body.size) // also keeps Android from sending it a second time
+        }
+
+        val timedOut = AtomicBoolean()
+        var connected = false
+        cancellation.onCancel { connection.disconnect() }
+        val giveUp = Runnable {
+            timedOut.set(true)
+            connection.disconnect()
+        }
+        var watchdog = TIMER.schedule(giveUp, 2L * connectTimeoutMs, TimeUnit.MILLISECONDS) // also covers the TLS handshake
+        try {
+            connection.connect()
+            watchdog.cancel(false)
+            connected = true
+            // disconnect() may have come too early to have an effect
+            if (cancellation.isCancelled) throw CancelledException()
+            watchdog = TIMER.schedule(giveUp, replyTimeoutMs.toLong(), TimeUnit.MILLISECONDS)
+            if (body != null) connection.outputStream.use { it.write(body) }
+            val code = connection.responseCode
+            val stream = if (code >= 400) connection.errorStream else connection.inputStream
+            return Response(code, stream?.use { readLimited(it, if (code == 200) MAX_BODY_BYTES else MAX_ERROR_BYTES) {
+                timedOut.get() || cancellation.isCancelled
+            } } ?: ByteArray(0))
+        } catch (e: IOException) {
+            throw translate(e, cancellation, timedOut.get(), connected)
+        } catch (e: RuntimeException) {
+            // Android's HTTP code can throw these if the connection is closed by another thread
+            throw translate(e, cancellation, timedOut.get(), connected)
+        } finally {
+            watchdog.cancel(false)
+            cancellation.onCancel { }
+            connection.disconnect()
+        }
+    }
+
+    private fun translate(e: Exception, cancellation: Cancellation, timedOut: Boolean, connected: Boolean): Exception {
+        val causes = generateSequence<Throwable>(e) { it.cause }.take(10).toList()
+        val certificate = when {
+            causes.any { it is CertificateExpiredException || it is CertificateNotYetValidException } -> CertificateProblem.EXPIRED
+            causes.any { it is SSLPeerUnverifiedException } -> CertificateProblem.WRONG_NAME
+            causes.any { it is CertificateException || it is CertPathValidatorException } -> CertificateProblem.NOT_TRUSTED
+            !connected && e is SSLException -> CertificateProblem.NO_HTTPS
+            else -> null
+        }
+        return when {
+            cancellation.isCancelled -> CancelledException()
+            timedOut || e is SocketTimeoutException -> BackendException(if (connected) Reason.TIMEOUT else Reason.UNREACHABLE)
+            certificate != null -> BackendException(Reason.CERTIFICATE, certificate)
+            e is UnknownHostException -> BackendException(Reason.DNS)
+            e is BodyTooLargeException -> BackendException(Reason.TOO_LARGE)
+            else -> BackendException(if (connected) Reason.CONNECTION_LOST else Reason.UNREACHABLE)
+        }
+    }
+
+    /** Separate from connecting, because Android has no timeout for it. The result is reused right afterwards. */
+    fun lookUp(host: String, timeoutMs: Int) {
+        val lookup = LOOKUPS.submit { resolve(host) }
+        try {
+            lookup.get(timeoutMs.toLong(), TimeUnit.MILLISECONDS)
+        } catch (_: ExecutionException) {
+            throw BackendException(Reason.DNS)
+        } catch (_: TimeoutException) {
+            lookup.cancel(true)
+            throw BackendException(Reason.DNS)
+        }
+    }
+
+    private class BodyTooLargeException : IOException()
+
+    /** Checks [isStopped] itself too, in case the server keeps sending and closing the connection isn't enough. */
+    private fun readLimited(stream: InputStream, limit: Int, isStopped: () -> Boolean): ByteArray {
+        val out = ByteArrayOutputStream()
+        val buffer = ByteArray(64 * 1024)
+        while (true) {
+            val count = stream.read(buffer)
+            if (isStopped()) throw IOException("Stopped")
+            if (count < 0) return out.toByteArray()
+            if (out.size() + count > limit) throw BodyTooLargeException()
+            out.write(buffer, 0, count)
+        }
+    }
+
+    private companion object {
+        const val MAX_BODY_BYTES = 16 * 1024 * 1024 // more than a reply may have, because it can include reasoning
+        const val MAX_ERROR_BYTES = 256 * 1024
+        val CONTEXT_MESSAGES = listOf(
+            "exceeds the available context size",
+            "larger than the max context size",
+            "context size has been exceeded",
+        )
+        val TIMER = ScheduledThreadPoolExecutor(1) { Thread(it).apply { isDaemon = true } }.apply { removeOnCancelPolicy = true }
+        val LOOKUPS = Executors.newCachedThreadPool { Thread(it).apply { isDaemon = true } }
+    }
+}
+
+/** The server normally returns reasoning in its own field. This removes it if it ends up in the reply anyway. */
+internal object Reasoning {
+    private val OPEN = Regex("""^\s*(<think>|<thinking>|\[THINK])""")
+    private val CLOSE = Regex("""</think>|</thinking>|\[/THINK]""")
+
+    fun remove(content: String): String {
+        val open = OPEN.find(content)
+        // Some templates already contain the opening tag, so that only the closing one is in the reply
+        val close = CLOSE.find(content, open?.range?.last ?: 0)
+        return when {
+            close != null && (open != null || !content.take(close.range.first).contains("<think")) ->
+                content.substring(close.range.last + 1).trimStart()
+            open != null -> "" // never finished thinking
+            else -> content
+        }
+    }
+}

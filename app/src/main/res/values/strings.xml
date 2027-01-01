@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Via Link</string>
+    <string name="section_llm">Language model (llm)</string>
+    <string name="address">Server address</string>
+    <string name="address_hint" translatable="false">https://llm.example.com</string>
+    <string name="address_invalid">Enter an HTTPS address, such as https://llm.example.com</string>
+    <string name="model">Model name</string>
+    <string name="model_hint" translatable="false">your-model-name</string>
+    <string name="model_missing">Enter the model name</string>
+    <string name="timeout_status">Time limit for a status check</string>
+    <string name="timeout_connect">Time limit for connecting</string>
+    <string name="timeout_reply">Time limit for the full reply</string>
+    <plurals name="seconds">
+        <item quantity="one">%d second</item>
+        <item quantity="other">%d seconds</item>
+    </plurals>
+    <plurals name="minutes">
+        <item quantity="one">%d minute</item>
+        <item quantity="other">%d minutes</item>
+    </plurals>
+    <string name="recommended">%s (recommended)</string>
+    <string name="save">Save</string>
+    <string name="saved">Saved</string>
+
+    <string name="test_start">Test connection</string>
+    <string name="test_stop">Stop test</string>
+    <string name="test_running">Testing…</string>
+    <string name="test_stopped">Test stopped</string>
+    <string name="test_note">Uses the values above, even if they aren\'t saved yet. Sends a made-up question.</string>
+    <string name="step_address">Address</string>
+    <string name="step_certificate">Certificate</string>
+    <string name="step_health">Health</string>
+    <string name="step_chat">Sample chat</string>
+    <string name="step_passed">✓ %s: OK</string>
+    <string name="step_failed">✗ %1$s: %2$s</string>
+    <string name="step_not_run">– %s: not run</string>
+
+    <string name="certificate_not_trusted">not trusted. Install your server\'s root certificate in Android\'s settings as a CA certificate</string>
+    <string name="certificate_expired">expired or not valid yet. Also check the phone\'s date</string>
+    <string name="certificate_wrong_name">is for another name than the one in the address</string>
+    <string name="certificate_no_https">the server didn\'t answer with HTTPS. Check the port</string>
+    <string name="reason_dns">the name can\'t be found. Check the spelling, Wi-Fi or VPN</string>
+    <string name="reason_unreachable">no answer. Check that the computer is on and that the phone is on the right network</string>
+    <string name="reason_timeout">no answer in time</string>
+    <string name="reason_connection_lost">the connection broke</string>
+    <string name="reason_redirected">the server redirects to another address, which Via Link doesn\'t follow</string>
+    <string name="reason_loading">the model is still loading. Try again in a while</string>
+    <string name="reason_too_long">the conversation is too long for the model</string>
+    <string name="reason_busy">the server is busy</string>
+    <string name="reason_no_answer">the model returned no answer, only reasoning or nothing</string>
+    <string name="reason_server_error">unexpected answer from the server</string>
+
+    <string name="section_usage">Recent use</string>
+    <string name="usage_note">Only the app, the service and the time are kept. Requests and replies are never stored.</string>
+    <string name="usage_empty">Nothing yet</string>
+    <string name="usage_entry">%1$s · %2$s · %3$s</string>
+    <string name="usage_clear">Clear</string>
+    <string name="section_key">Signing key (SHA-256)</string>
+    <string name="key_note">Only apps signed with this key can use Via Link.</string>
+</resources>
