@@ -84,6 +84,13 @@ wait_for "closed hang death"
 
 run com.via.link ServerTest#usage
 
+echo "== both apps open"
+adb logcat -b crash -c
+adb shell am start -W -n com.via.link/.SettingsActivity | grep -q "Status: ok"
+adb shell am start -W -n com.via.link.testclient/.MainActivity | grep -q "Status: ok"
+sleep 2
+if adb logcat -b crash -d | grep -F com.via.link; then echo "FAILED: an app crashed"; exit 1; fi
+
 echo "== nothing was logged"
 if adb logcat -d | grep -F ZEBRA-TEXT; then echo "FAILED: a request or reply is in the log"; exit 1; fi
 
