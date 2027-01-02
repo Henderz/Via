@@ -36,6 +36,11 @@ class StorageTest {
         assertEquals(3_000, config.statusTimeoutMs)
     }
 
+    @Test fun `value that can't be chosen anymore becomes the recommended one`() {
+        Settings(context).save("https://llm.example.com", "your-model-name", mapOf(Timeout.STATUS to 10))
+        assertEquals(3, Settings(context).seconds(Timeout.STATUS))
+    }
+
     @Test fun `recommended time limits`() {
         assertEquals(listOf(3, 5, 120), Timeout.entries.map { it.recommended })
         assertEquals(600, Timeout.REPLY.choices.max())

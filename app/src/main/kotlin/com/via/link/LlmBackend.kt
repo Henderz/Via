@@ -41,20 +41,28 @@ internal class LlmBackend(
     private val open: (URL) -> HttpURLConnection = { it.openConnection() as HttpURLConnection },
     private val resolve: (String) -> Unit = { InetAddress.getAllByName(it) },
     private val dnsRetryDelayMs: Long = 2500,
+    private val healthLimitMs: Long = 8000,
 ) {
-    fun health(config: LlmConfig, cancellation: Cancellation): Health = retryOnce(cancellation, alsoAfterSending = true) {
-        val response = exchange(config.address.health, config.statusTimeoutMs, config.statusTimeoutMs, null, cancellation)
-        when {
-            response.code == 503 -> Health.LOADING
-            response.code == 200 && response.json()?.opt("status") == "ok" -> Health.READY
-            else -> throw failure(response)
+    /** The time limit in the settings is for each of the two attempts, [healthLimitMs] for everything together. */
+    fun health(config: LlmConfig, cancellation: Cancellation): Health {
+        val end = now() + healthLimitMs
+        return retryOnce(cancellation, alsoAfterSending = true, end) {
+            val limit = config.statusTimeoutMs
+            val response = exchange(config.address.health, limit, limit, null, cancellation, minOf(end, now() + limit))
+            when {
+                response.code == 503 -> Health.LOADING
+                response.code == 200 && response.json()?.opt("status") == "ok" -> Health.READY
+                else -> throw failure(response)
+            }
         }
     }
 
     fun chat(config: LlmConfig, request: ChatCodec.Request, cancellation: Cancellation): ChatCodec.Reply {
         val body = requestBody(config.model, request)
+        // an app can choose its own limit, this is never sent to the server
+        val replyTimeoutMs = request.options.timeoutSeconds?.let { it * 1000 } ?: config.replyTimeoutMs
         val response = retryOnce(cancellation) {
-            exchange(config.address.chat, config.connectTimeoutMs, config.replyTimeoutMs, body, cancellation)
+            exchange(config.address.chat, config.connectTimeoutMs, replyTimeoutMs, body, cancellation)
         }
         if (response.code != 200) throw failure(response)
         return parseReply(response)
@@ -103,17 +111,25 @@ internal class LlmBackend(
     }
 
     /** Retries only if nothing was sent or if it is a status check, so that no reply is generated twice. */
-    private fun <T> retryOnce(cancellation: Cancellation, alsoAfterSending: Boolean = false, attempt: () -> T): T {
+    private fun <T> retryOnce(
+        cancellation: Cancellation,
+        alsoAfterSending: Boolean = false,
+        end: Long = Long.MAX_VALUE,
+        attempt: () -> T,
+    ): T {
         try {
             return attempt()
         } catch (e: BackendException) {
-            when (e.reason) {
+            val delay = when (e.reason) {
                 // Android remembers a failed lookup for 2 s, so trying again sooner would just repeat it
-                Reason.DNS -> cancellation.sleep(dnsRetryDelayMs)
-                Reason.UNREACHABLE -> cancellation.sleep(minOf(500, dnsRetryDelayMs))
-                Reason.TIMEOUT, Reason.CONNECTION_LOST -> if (!alsoAfterSending) throw e
+                Reason.DNS -> dnsRetryDelayMs
+                Reason.UNREACHABLE -> minOf(500, dnsRetryDelayMs)
+                Reason.TIMEOUT, Reason.CONNECTION_LOST -> if (alsoAfterSending) 0 else throw e
                 else -> throw e
             }
+            // with less time than this, a second attempt would only hide the real reason
+            if (end - now() < delay + MIN_ATTEMPT_MS) throw e
+            cancellation.sleep(delay)
         }
         if (cancellation.isCancelled) throw CancelledException()
         return attempt()
@@ -129,16 +145,25 @@ internal class LlmBackend(
 
     /**
      * One request. [replyTimeoutMs] is the limit for everything after connecting, not only for each part of the answer.
+     * [end] is when all of it has to be finished.
      */
-    private fun exchange(url: URL, connectTimeoutMs: Int, replyTimeoutMs: Int, body: ByteArray?, cancellation: Cancellation): Response {
+    private fun exchange(
+        url: URL,
+        connectTimeoutMs: Int,
+        replyTimeoutMs: Int,
+        body: ByteArray?,
+        cancellation: Cancellation,
+        end: Long = Long.MAX_VALUE,
+    ): Response {
+        fun atMost(ms: Int) = minOf(ms.toLong(), end - now()).coerceAtLeast(1).toInt() // 0 would mean no limit
         if (cancellation.isCancelled) throw CancelledException()
-        lookUp(url.host.removeSurrounding("[", "]"), connectTimeoutMs)
+        lookUp(url.host.removeSurrounding("[", "]"), atMost(connectTimeoutMs))
 
         val connection = open(url)
         connection.instanceFollowRedirects = false
         connection.useCaches = false
-        connection.connectTimeout = connectTimeoutMs
-        connection.readTimeout = replyTimeoutMs
+        connection.connectTimeout = atMost(connectTimeoutMs)
+        connection.readTimeout = atMost(replyTimeoutMs)
         // never reuse a connection, a stale one would fail after the request was sent
         connection.setRequestProperty("Connection", "close")
         connection.setRequestProperty("Accept-Encoding", "identity")
@@ -157,14 +182,14 @@ internal class LlmBackend(
             timedOut.set(true)
             connection.disconnect()
         }
-        var watchdog = TIMER.schedule(giveUp, 2L * connectTimeoutMs, TimeUnit.MILLISECONDS) // also covers the TLS handshake
+        var watchdog = TIMER.schedule(giveUp, atMost(2 * connectTimeoutMs).toLong(), TimeUnit.MILLISECONDS) // also covers the TLS handshake
         try {
             connection.connect()
             watchdog.cancel(false)
             connected = true
             // disconnect() may have come too early to have an effect
             if (cancellation.isCancelled) throw CancelledException()
-            watchdog = TIMER.schedule(giveUp, replyTimeoutMs.toLong(), TimeUnit.MILLISECONDS)
+            watchdog = TIMER.schedule(giveUp, atMost(replyTimeoutMs).toLong(), TimeUnit.MILLISECONDS)
             if (body != null) connection.outputStream.use { it.write(body) }
             val code = connection.responseCode
             val stream = if (code >= 400) connection.errorStream else connection.inputStream
@@ -233,6 +258,8 @@ internal class LlmBackend(
     private companion object {
         const val MAX_BODY_BYTES = 16 * 1024 * 1024 // more than a reply may have, because it can include reasoning
         const val MAX_ERROR_BYTES = 256 * 1024
+        const val MIN_ATTEMPT_MS = 1000
+        fun now() = System.nanoTime() / 1_000_000
         val CONTEXT_MESSAGES = listOf(
             "exceeds the available context size",
             "larger than the max context size",

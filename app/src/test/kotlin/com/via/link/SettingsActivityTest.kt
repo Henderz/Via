@@ -1,5 +1,7 @@
 package com.via.link
 
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.widget.Button
 import android.widget.EditText
 import android.widget.Spinner
@@ -12,6 +14,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 class SettingsActivityTest {
@@ -25,6 +28,37 @@ class SettingsActivityTest {
         assertEquals("5 seconds (recommended)", selected(R.id.timeout_connect))
         assertEquals("2 minutes (recommended)", selected(R.id.timeout_reply))
     }
+
+    private fun contrast(a: Int, b: Int): Double {
+        val (light, dark) = listOf(a, b).map { Color.luminance(it) + 0.05 }.sortedDescending()
+        return light / dark
+    }
+
+    private fun checkContrast() {
+        val background = activity.getColor(R.color.background)
+        assertEquals(background, (activity.window.decorView.background as ColorDrawable).color)
+        val timeout = activity.findViewById<Spinner>(R.id.timeout_reply)
+        timeout.setSelection(4)
+        timeout.measure(0, 0)
+        timeout.layout(0, 0, 500, 100)
+        val chosen = timeout.selectedView as TextView
+        val inList = timeout.adapter.getDropDownView(4, null, timeout) as TextView
+        assertEquals("5 minutes", chosen.text.toString())
+        assertEquals("5 minutes", inList.text.toString())
+        val popup = (timeout.popupBackground as ColorDrawable).color
+        val pairs = mapOf(
+            "chosen value" to (chosen.currentTextColor to background),
+            "value in the list" to (inList.currentTextColor to popup),
+            "address" to (edit(R.id.address).currentTextColor to background),
+            "example" to (edit(R.id.address).currentHintTextColor to background),
+            "test result" to (activity.findViewById<TextView>(R.id.test_result).currentTextColor to background),
+            "button" to (activity.findViewById<Button>(R.id.save).currentTextColor to activity.getColor(R.color.button)),
+        )
+        for ((name, colors) in pairs) assertTrue(name, contrast(colors.first, colors.second) >= 4.5)
+    }
+
+    @Test @Config(qualifiers = "notnight") fun `everything is readable in light mode`() = checkContrast()
+    @Test @Config(qualifiers = "night") fun `everything is readable in dark mode`() = checkContrast()
 
     @Test fun `only saves a valid address`() {
         edit(R.id.address).setText("http://llm.example.com")

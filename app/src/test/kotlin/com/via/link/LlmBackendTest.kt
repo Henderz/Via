@@ -170,11 +170,43 @@ class LlmBackendTest {
         assertTrue((System.nanoTime() - start) / 1e9 < 5)
     }
 
+    private fun seconds(block: () -> Unit): Double {
+        val start = System.nanoTime()
+        block()
+        return (System.nanoTime() - start) / 1e9
+    }
+
+    @Test fun `app can choose its own time limit`() {
+        answer = { finish.await(10, TimeUnit.SECONDS) }
+        val longer = LlmConfig(config.address, config.model, 1000, 1000, 60_000)
+        val shorter = ChatCodec.Request(request.messages, ChatOptions(timeoutSeconds = 1))
+        assertTrue(seconds { assertFails(Reason.TIMEOUT) { backend.chat(longer, shorter, Cancellation()) } } < 3)
+        // and a longer one than in the settings, which is 1.5 s here
+        answer = { Thread.sleep(2500); it.answer(200, """{"choices":[{"message":{"content":"late"}}]}""") }
+        assertEquals("late", chat(ChatCodec.Request(request.messages, ChatOptions(timeoutSeconds = 20))).text)
+    }
+
+    @Test fun `status check has a limit for everything together`() {
+        fun limited(resolve: (String) -> Unit) = LlmBackend(
+            open = { URL("http://127.0.0.1:${server.address.port}${it.file}").openConnection() as HttpURLConnection },
+            resolve = resolve, dnsRetryDelayMs = 1, healthLimitMs = 2500,
+        )
+        val slow = LlmConfig(config.address, config.model, 1400, 1000, 1500)
+        answer = { finish.await(10, TimeUnit.SECONDS) }
+        // the second try only gets what is left: 1.1 s instead of 1.4 s
+        assertEquals(2.5, seconds { assertFails(Reason.TIMEOUT) { limited { }.health(slow, Cancellation()) } }, 0.25)
+        assertEquals(2, received.size)
+        assertEquals(2.5, seconds { assertFails(Reason.DNS) { limited { Thread.sleep(5000) }.health(slow, Cancellation()) } }, 0.25)
+        // looking up the name and waiting for the answer share the limit of one try
+        received.clear()
+        assertTrue(seconds { assertFails(Reason.TIMEOUT) { limited { Thread.sleep(900) }.health(slow, Cancellation()) } } < 2.8)
+    }
+
     // chat
 
     @Test fun `sends only what is expected`() {
         content("Hello")
-        val options = ChatOptions(maxTokens = 7, temperature = 0.5, topP = 0.9)
+        val options = ChatOptions(maxTokens = 7, temperature = 0.5, topP = 0.9, timeoutSeconds = 30)
         assertEquals("Hello", chat(ChatCodec.Request(request.messages, options)).text)
         val sent = received.single()
         assertEquals("POST /v1/chat/completions", "${sent.method} ${sent.path}")

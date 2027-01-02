@@ -1,4 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="icon_background">#1F5FA8</color>
+    <color name="background">#FAFAFA</color>
+    <color name="popup">#FFFFFF</color>
+    <color name="text">#1B1B1F</color>
+    <color name="text_secondary">#50535A</color>
+    <color name="hint">#6B6E75</color>
+    <color name="accent">#1F5FA8</color>
+    <color name="button">#DCE3EC</color>
 </resources>

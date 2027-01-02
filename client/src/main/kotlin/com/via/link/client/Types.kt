@@ -15,6 +15,11 @@ data class ChatOptions(
     val temperature: Double? = null,
     /** above 0, up to 1 */
     val topP: Double? = null,
+    /**
+     * How long the full reply may take, 1 to 600 seconds. Overrides the limit in Via Link's settings for this call.
+     * Starts once Via Link is connected to the server, and ends with [Reason.TIMEOUT].
+     */
+    val timeoutSeconds: Int? = null,
 )
 
 enum class Availability { READY_TO_CONNECT, NOT_INSTALLED, WRONG_SIGNATURE, UNSUPPORTED_ANDROID }

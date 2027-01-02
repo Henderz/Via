@@ -44,8 +44,9 @@ class SettingsActivity : Activity() {
         address.setText(settings.address)
         model.setText(settings.model)
         timeouts.forEach { (timeout, spinner) ->
-            spinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item,
+            spinner.adapter = ArrayAdapter(this, R.layout.choice,
                 timeout.choices.map { label(it, it == timeout.recommended) })
+                .apply { setDropDownViewResource(R.layout.choice_in_list) }
             spinner.setSelection(timeout.choices.indexOf(settings.seconds(timeout)).coerceAtLeast(0))
         }
 

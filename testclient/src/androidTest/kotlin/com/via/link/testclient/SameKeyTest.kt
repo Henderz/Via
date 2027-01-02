@@ -80,6 +80,12 @@ class SameKeyTest {
         assertTrue(chat("x") is ChatResult.Reply) // cancelling made room again
     }
 
+    @Test fun ownTimeLimit() {
+        val start = System.nanoTime()
+        assertEquals(ChatResult.Failed(Reason.TIMEOUT), chat(ChatMessage(Role.USER, "hang timeout"), options = ChatOptions(timeoutSeconds = 2)))
+        assertTrue((System.nanoTime() - start) / 1e9 < 10)
+    }
+
     /** run.sh checks that the server noticed it. */
     @Test fun cancel() {
         val results = LinkedBlockingQueue<ChatResult>()

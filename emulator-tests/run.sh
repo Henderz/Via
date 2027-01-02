@@ -82,6 +82,14 @@ wait_for "started hang death"
 adb shell am force-stop com.via.link.testclient
 wait_for "closed hang death"
 
+# Via Link is stopped during a call
+run com.via.link.testclient DyingViaLinkTest &
+test=$!
+wait_for "started hang via link stops"
+adb shell am force-stop com.via.link
+wait "$test"
+wait_for "closed hang via link stops"
+
 run com.via.link ServerTest#usage
 
 echo "== both apps open"

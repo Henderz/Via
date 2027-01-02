@@ -16,6 +16,7 @@ object ChatCodec {
     class InvalidException(reason: String) : Exception(reason)
 
     const val MAX_TOKENS_LIMIT = 32768
+    const val MAX_TIMEOUT_SECONDS = 600
 
     fun encodeRequest(messages: List<ChatMessage>, options: ChatOptions): ByteArray {
         validate(messages, options)
@@ -25,6 +26,7 @@ object ChatCodec {
         options.maxTokens?.let { json.put("maxTokens", it) }
         options.temperature?.let { json.put("temperature", it) }
         options.topP?.let { json.put("topP", it) }
+        options.timeoutSeconds?.let { json.put("timeoutSeconds", it) }
         return json.toString().toByteArray()
     }
 
@@ -32,7 +34,7 @@ object ChatCodec {
     fun decodeRequest(bytes: ByteArray): Request {
         try {
             val json = JSONObject(String(bytes, Charsets.UTF_8))
-            onlyKeys(json, setOf("messages", "maxTokens", "temperature", "topP"))
+            onlyKeys(json, setOf("messages", "maxTokens", "temperature", "topP", "timeoutSeconds"))
             val list = json.getJSONArray("messages")
             val messages = (0 until list.length()).map { i ->
                 val item = list.getJSONObject(i)
@@ -41,11 +43,10 @@ object ChatCodec {
                 ChatMessage(role, item.get("text") as? String ?: throw InvalidException("text is not a string"))
             }
             val options = ChatOptions(
-                maxTokens = number(json, "maxTokens")?.let {
-                    it as? Int ?: throw InvalidException("maxTokens is not an integer")
-                },
+                maxTokens = integer(json, "maxTokens"),
                 temperature = number(json, "temperature")?.toDouble(),
                 topP = number(json, "topP")?.toDouble(),
+                timeoutSeconds = integer(json, "timeoutSeconds"),
             )
             validate(messages, options)
             return Request(messages, options)
@@ -72,10 +73,14 @@ object ChatCodec {
         require(options.maxTokens == null || options.maxTokens in 1..MAX_TOKENS_LIMIT, "maxTokens out of range")
         require(options.temperature == null || options.temperature in 0.0..2.0, "temperature out of range")
         require(options.topP == null || (options.topP > 0.0 && options.topP <= 1.0), "topP out of range")
+        require(options.timeoutSeconds == null || options.timeoutSeconds in 1..MAX_TIMEOUT_SECONDS, "timeoutSeconds out of range")
     }
 
     private fun number(json: JSONObject, key: String): Number? =
         if (!json.has(key)) null else json.get(key) as? Number ?: throw InvalidException("$key is not a number")
+
+    private fun integer(json: JSONObject, key: String): Int? =
+        number(json, key)?.let { it as? Int ?: throw InvalidException("$key is not an integer") }
 
     private fun onlyKeys(json: JSONObject, known: Set<String>) {
         if (json.keys().asSequence().any { it !in known }) throw InvalidException("unknown field")

@@ -5,7 +5,7 @@ import android.content.Context
 
 /** What can be chosen for one timeout. */
 internal enum class Timeout(val choices: List<Int>, val recommended: Int) {
-    STATUS(listOf(2, 3, 5, 10), 3),
+    STATUS(listOf(2, 3, 5), 3),
     CONNECT(listOf(3, 5, 10, 20), 5),
     REPLY(listOf(30, 60, 120, 180, 300, 600), 120),
 }
@@ -24,7 +24,9 @@ internal class Settings(context: Context) {
 
     val address get() = prefs.getString("address", null).orEmpty()
     val model get() = prefs.getString("model", null).orEmpty()
-    fun seconds(timeout: Timeout) = prefs.getInt(timeout.name, timeout.recommended)
+    /** A value that can't be chosen anymore counts as the recommended one. */
+    fun seconds(timeout: Timeout) =
+        prefs.getInt(timeout.name, timeout.recommended).takeIf { it in timeout.choices } ?: timeout.recommended
 
     @SuppressLint("ApplySharedPref") // so that nothing is lost if Android stops the app right afterwards
     fun save(address: String, model: String, seconds: Map<Timeout, Int>) {

@@ -20,7 +20,7 @@ class ChatCodecTest {
 
     @Test fun `request survives the round trip`() {
         val messages = listOf(ChatMessage(Role.SYSTEM, "a\n\"b\" \\ ü 🦓"), ChatMessage(Role.USER, ""), ChatMessage(Role.ASSISTANT, "</think>"))
-        val options = ChatOptions(maxTokens = 5, temperature = 0.0, topP = 1.0)
+        val options = ChatOptions(maxTokens = 5, temperature = 0.0, topP = 1.0, timeoutSeconds = 600)
         val decoded = ChatCodec.decodeRequest(ChatCodec.encodeRequest(messages, options))
         assertEquals(messages, decoded.messages)
         assertEquals(options, decoded.options)
@@ -42,13 +42,15 @@ class ChatCodecTest {
         refuses("""{"messages":[]}""")
         refuses("""{$messages,"maxTokens":"5"}""")
         refuses("""{$messages,"maxTokens":5.5}""")
+        refuses("""{$messages,"timeoutSeconds":1.5}""")
         refuses("")
         refuses("""{"messages":[{"role":"user","text":"x"}""") // cut off
     }
 
     @Test fun `options out of range are refused`() {
         for (options in listOf(ChatOptions(maxTokens = 0), ChatOptions(maxTokens = 32769), ChatOptions(temperature = -0.1),
-            ChatOptions(temperature = 2.1), ChatOptions(temperature = Double.NaN), ChatOptions(topP = 0.0), ChatOptions(topP = 1.1))) {
+            ChatOptions(temperature = 2.1), ChatOptions(temperature = Double.NaN), ChatOptions(topP = 0.0), ChatOptions(topP = 1.1),
+            ChatOptions(timeoutSeconds = 0), ChatOptions(timeoutSeconds = 601))) {
             assertThrows(ChatCodec.InvalidException::class.java) { ChatCodec.encodeRequest(listOf(ChatMessage(Role.USER, "x")), options) }
         }
     }

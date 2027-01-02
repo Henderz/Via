@@ -24,6 +24,8 @@ The first client is the keyboard Vox. Must run on Android 12.
 - Turn thinking off where supported, and never return reasoning as the reply.
 - Cancel when the client asks for it or dies, which closes the connection, so that the server stops generating.
 - Text goes through pipes, because Android limits normal service calls to about 1 MB.
+- A status check takes at most 8 s in total, including the retry. Apps can set their own limit for a reply, up to 10 min,
+  which overrides the one in the settings.
 - Recommended time limits are in `Timeout`. Don't change one without asking the owner.
 
 ## Security

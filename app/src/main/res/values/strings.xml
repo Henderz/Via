@@ -8,9 +8,9 @@
     <string name="model">Model name</string>
     <string name="model_hint" translatable="false">your-model-name</string>
     <string name="model_missing">Enter the model name</string>
-    <string name="timeout_status">Time limit for a status check</string>
+    <string name="timeout_status">Time limit for each try of a status check</string>
     <string name="timeout_connect">Time limit for connecting</string>
-    <string name="timeout_reply">Time limit for the full reply</string>
+    <string name="timeout_reply">Time limit for the full reply, unless an app sets its own</string>
     <plurals name="seconds">
         <item quantity="one">%d second</item>
         <item quantity="other">%d seconds</item>

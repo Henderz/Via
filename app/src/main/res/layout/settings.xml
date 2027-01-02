@@ -45,7 +45,8 @@
 
         <Spinner
             android:id="@+id/timeout_status"
-            style="@style/Control" />
+            style="@style/Control"
+            android:popupBackground="@color/popup" />
 
         <TextView
             style="@style/Label"
@@ -54,7 +55,8 @@
 
         <Spinner
             android:id="@+id/timeout_connect"
-            style="@style/Control" />
+            style="@style/Control"
+            android:popupBackground="@color/popup" />
 
         <TextView
             style="@style/Label"
@@ -63,7 +65,8 @@
 
         <Spinner
             android:id="@+id/timeout_reply"
-            style="@style/Control" />
+            style="@style/Control"
+            android:popupBackground="@color/popup" />
 
         <Button
             android:id="@+id/save"
