@@ -20,7 +20,21 @@ data class ChatOptions(
      * Starts once Via Link is connected to the server, and ends with [Reason.TIMEOUT].
      */
     val replyTimeoutSeconds: Int? = null,
-)
+    /**
+     * A JSON object with any other parameters for the server, such as `{"reasoning_effort":"low","top_k":20}`.
+     * They are passed on as they are, and come before the options above and Via Link's defaults.
+     *
+     * Via Link turns thinking off, unless this has `reasoning_effort` or `enable_thinking` (in `chat_template_kwargs`).
+     * Then only what is given here is sent about it. The model's thoughts are never part of the reply either way.
+     *
+     * `model`, `messages` and `stream` are refused with [Reason.INVALID_REQUEST], because Via Link sets them.
+     */
+    val extraJson: String? = null,
+) {
+    /** Leaves out the content of [extraJson], because it can contain private text. */
+    override fun toString() = "ChatOptions(maxTokens=$maxTokens, temperature=$temperature, topP=$topP, " +
+        "replyTimeoutSeconds=$replyTimeoutSeconds, extraJson=${extraJson?.length} characters)"
+}
 
 enum class Availability { READY_TO_CONNECT, NOT_INSTALLED, WRONG_SIGNATURE, UNSUPPORTED_ANDROID }
 

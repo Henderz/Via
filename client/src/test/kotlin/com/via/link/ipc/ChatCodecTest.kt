@@ -5,6 +5,7 @@ import com.via.link.client.ChatOptions
 import com.via.link.client.ChatResult
 import com.via.link.client.Reason
 import com.via.link.client.Role
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
@@ -47,6 +48,18 @@ class ChatCodecTest {
         refuses("""{"messages":[{"role":"user","text":"x"}""") // cut off
     }
 
+    @Test fun `extra parameters are passed on, but not the reserved ones`() {
+        val extra = """{"reasoning_effort":"low","top_k":20,"chat_template_kwargs":{"enable_thinking":true},"stop":["a","\u00fc"],"x":null}"""
+        val messages = listOf(ChatMessage(Role.USER, "x"))
+        val decoded = ChatCodec.decodeRequest(ChatCodec.encodeRequest(messages, ChatOptions(extraJson = extra))).options.extraJson!!
+        assertEquals(JSONObject(extra).toString(), JSONObject(decoded).toString())
+        for (bad in listOf("""{"model":"x"}""", """{"messages":[]}""", """{"stream":true}""", "[]", "", "x", "{")) {
+            assertThrows(bad, ChatCodec.InvalidException::class.java) { ChatCodec.encodeRequest(messages, ChatOptions(extraJson = bad)) }
+        }
+        // Via Link checks it again, in case an app doesn't use the library
+        for (bad in listOf("""{"model":"x"}""", """{"stream":true}""", "[]", "5")) refuses("""{"messages":[{"role":"user","text":"x"}],"extra":$bad}""")
+    }
+
     @Test fun `options out of range are refused`() {
         for (options in listOf(ChatOptions(maxTokens = 0), ChatOptions(maxTokens = 32769), ChatOptions(temperature = -0.1),
             ChatOptions(temperature = 2.1), ChatOptions(temperature = Double.NaN), ChatOptions(topP = 0.0), ChatOptions(topP = 1.1),
@@ -58,6 +71,7 @@ class ChatCodecTest {
     @Test fun `text doesn't show up in toString or errors`() {
         assertFalse("secret" in ChatMessage(Role.USER, "secret").toString())
         assertFalse("secret" in ChatResult.Reply("secret", false).toString())
+        assertFalse("secret" in ChatOptions(extraJson = """{"a":"secret"}""").toString())
         val error = assertThrows(ChatCodec.InvalidException::class.java) { ChatCodec.decodeRequest("secret {".toByteArray()) }
         assertFalse("secret" in error.stackTraceToString())
     }

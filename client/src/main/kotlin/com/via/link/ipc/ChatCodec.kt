@@ -18,6 +18,9 @@ object ChatCodec {
     const val MAX_TOKENS_LIMIT = 32768
     const val MAX_TIMEOUT_SECONDS = 600
 
+    /** Only the owner chooses the model. The other two would break how Via Link sends messages and reads replies. */
+    private val RESERVED = setOf("model", "messages", "stream")
+
     fun encodeRequest(messages: List<ChatMessage>, options: ChatOptions): ByteArray {
         validate(messages, options)
         val list = JSONArray()
@@ -27,14 +30,15 @@ object ChatCodec {
         options.temperature?.let { json.put("temperature", it) }
         options.topP?.let { json.put("topP", it) }
         options.replyTimeoutSeconds?.let { json.put("replyTimeoutSeconds", it) }
+        options.extraJson?.let { json.put("extra", parseExtra(it)) }
         return json.toString().toByteArray()
     }
 
-    /** Strict: refuses everything it doesn't know, so an app can't pass anything through to the server. */
+    /** Strict: refuses everything it doesn't know. Only what is in "extra" is passed on to the server, in the body. */
     fun decodeRequest(bytes: ByteArray): Request {
         try {
             val json = JSONObject(String(bytes, Charsets.UTF_8))
-            onlyKeys(json, setOf("messages", "maxTokens", "temperature", "topP", "replyTimeoutSeconds"))
+            onlyKeys(json, setOf("messages", "maxTokens", "temperature", "topP", "replyTimeoutSeconds", "extra"))
             val list = json.getJSONArray("messages")
             val messages = (0 until list.length()).map { i ->
                 val item = list.getJSONObject(i)
@@ -47,6 +51,7 @@ object ChatCodec {
                 temperature = number(json, "temperature")?.toDouble(),
                 topP = number(json, "topP")?.toDouble(),
                 replyTimeoutSeconds = integer(json, "replyTimeoutSeconds"),
+                extraJson = if (json.has("extra")) json.getJSONObject("extra").toString() else null,
             )
             validate(messages, options)
             return Request(messages, options)
@@ -67,6 +72,17 @@ object ChatCodec {
         }
     }
 
+    /** What the app wants to pass on, checked. Never null if [text] isn't. */
+    fun parseExtra(text: String): JSONObject {
+        val extra = try {
+            JSONObject(text)
+        } catch (_: JSONException) {
+            throw InvalidException("extraJson is not a JSON object")
+        }
+        if (extra.keys().asSequence().any { it in RESERVED }) throw InvalidException("extraJson has a reserved name")
+        return extra
+    }
+
     private fun validate(messages: List<ChatMessage>, options: ChatOptions) {
         fun require(ok: Boolean, what: String) { if (!ok) throw InvalidException(what) }
         require(messages.isNotEmpty(), "no messages")
@@ -74,6 +90,7 @@ object ChatCodec {
         require(options.temperature == null || options.temperature in 0.0..2.0, "temperature out of range")
         require(options.topP == null || (options.topP > 0.0 && options.topP <= 1.0), "topP out of range")
         require(options.replyTimeoutSeconds == null || options.replyTimeoutSeconds in 1..MAX_TIMEOUT_SECONDS, "replyTimeoutSeconds out of range")
+        options.extraJson?.let(::parseExtra)
     }
 
     private fun number(json: JSONObject, key: String): Number? =

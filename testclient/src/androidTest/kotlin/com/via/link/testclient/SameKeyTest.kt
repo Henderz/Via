@@ -80,6 +80,13 @@ class SameKeyTest {
         assertTrue(chat("x") is ChatResult.Reply) // cancelling made room again
     }
 
+    @Test fun extraParameters() {
+        val extra = """{"reasoning_effort":"low","top_k":20}"""
+        assertEquals(ChatResult.Reply(extra, false), chat(ChatMessage(Role.USER, "extra"), options = ChatOptions(extraJson = extra)))
+        assertEquals(ChatResult.Failed(Reason.INVALID_REQUEST),
+            chat(ChatMessage(Role.USER, "extra"), options = ChatOptions(extraJson = """{"model":"other"}""")))
+    }
+
     @Test fun ownTimeLimit() {
         val start = System.nanoTime()
         assertEquals(ChatResult.Failed(Reason.TIMEOUT), chat(ChatMessage(Role.USER, "hang timeout"), options = ChatOptions(replyTimeoutSeconds = 2)))

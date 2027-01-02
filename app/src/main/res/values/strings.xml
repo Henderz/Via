@@ -8,7 +8,7 @@
     <string name="model">Model name</string>
     <string name="model_hint" translatable="false">your-model-name</string>
     <string name="model_missing">Enter the model name</string>
-    <string name="thinking">Thinking</string>
+    <string name="thinking">Thinking, unless an app sets its own</string>
     <string name="thinking_off">Off</string>
     <string name="thinking_server">Leave it to the server</string>
     <string name="thinking_note">Off is faster. Choose the other one if your model refuses to turn thinking off. Apps never get the model\'s thoughts.</string>

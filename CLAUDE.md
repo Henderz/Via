@@ -6,7 +6,10 @@ The first client is the keyboard Vox. Must run on Android 12.
 ## Core rules
 
 - **Apps ask for a service by name, such as `llm`.** They can never supply a URL, path, header or model name.
-  Only the owner sets servers, in Via Link's settings. `ChatCodec` refuses every field it doesn't know. Keep it that way.
+  Only the owner sets servers, in Via Link's settings. `ChatCodec` refuses every field it doesn't know, and `model`, `messages` and
+  `stream` in an app's extra parameters. Keep it that way.
+- **Apps can pass any other parameter for the request's body** (`ChatOptions.extraJson`), which comes before Via Link's own values.
+  Those are only defaults. Don't hard-code something that an app can't change.
 - **Only apps signed with the same key as Via Link are accepted.** `CallerGate` asks Android who is calling, on every call, and never
   trusts what the app says. Every binder must call it first in `onTransact`, and must be in `CallerGateTest`. No pairing and no custom permission.
 - **The client library checks Via Link's signature before sending anything**, and must not need any permission.
@@ -23,7 +26,8 @@ The first client is the keyboard Vox. Must run on Android 12.
   Never retry a chat after it was sent, or the reply would be generated twice.
 - Turn thinking off where supported, and never return reasoning as the reply. That needs `enable_thinking: false` and
   `reasoning_effort: "none"`, because some models refuse the first if the server was started with an effort.
-  The owner can choose to leave it to the server instead. Apps can't change it.
+  The owner can choose to leave it to the server instead. This is only the default: if an app passes its own settings for thinking,
+  send only those, because a mix could conflict.
 - Cancel when the client asks for it or dies, which closes the connection, so that the server stops generating.
 - Text goes through pipes, because Android limits normal service calls to about 1 MB.
 - A status check takes at most 8 s in total, including the retry. Apps can set their own limit for a reply, up to 10 min,

@@ -37,6 +37,14 @@ val call = via.llm.chat(listOf(ChatMessage(Role.USER, "Hello"))) { result ->
 call.cancel()
 ```
 
+Anything else that llama.cpp understands can be passed on for each chat, and comes before Via Link's defaults:
+
+```kotlin
+ChatOptions(extraJson = """{"reasoning_effort":"low","top_k":20}""")
+```
+
+Only `model`, `messages` and `stream` are refused.
+
 It needs no permission and has no dependencies besides Kotlin's standard library. It isn't published yet.
 `testclient` is a tiny app that uses it. See [CLAUDE.md](CLAUDE.md) for the rules of this project and how to build it.
 

@@ -233,6 +233,40 @@ class LlmBackendTest {
         assertEquals(setOf("model", "messages", "stream"), JSONObject(received.single().body).keys().asSequence().toSet())
     }
 
+    private fun sentWith(extra: String, config: LlmConfig = this.config, options: ChatOptions = ChatOptions()): JSONObject {
+        received.clear()
+        content("Hello")
+        backend.chat(config, ChatCodec.Request(request.messages, options.copy(extraJson = extra)), Cancellation())
+        return JSONObject(received.single().body)
+    }
+
+    @Test fun `app's parameters come first`() {
+        val json = sentWith("""{"top_k":20,"max_tokens":9,"response_format":{"type":"json_object"}}""", options = ChatOptions(maxTokens = 7, topP = 0.5))
+        assertEquals(20, json.get("top_k"))
+        assertEquals(9, json.get("max_tokens"))
+        assertEquals(0.5, json.get("top_p"))
+        assertEquals("json_object", json.getJSONObject("response_format").get("type"))
+        assertEquals("your-model-name", json.get("model"))
+        assertEquals("the default still applies", "none", json.get("reasoning_effort"))
+    }
+
+    @Test fun `app's settings for thinking are never mixed with the default`() {
+        var json = sentWith("""{"reasoning_effort":"low"}""")
+        assertEquals("low", json.get("reasoning_effort"))
+        assertFalse(json.has("chat_template_kwargs"))
+
+        for (own in listOf("""{"enable_thinking":true}""", """{"reasoning_effort":"high"}""")) {
+            json = sentWith("""{"chat_template_kwargs":$own}""")
+            assertEquals(own, json.getJSONObject("chat_template_kwargs").toString())
+            assertFalse(json.has("reasoning_effort"))
+        }
+
+        json = sentWith("""{"chat_template_kwargs":{"other":1}}""")
+        assertEquals(1, json.getJSONObject("chat_template_kwargs").get("other"))
+        assertEquals(false, json.getJSONObject("chat_template_kwargs").get("enable_thinking"))
+        assertEquals("none", json.get("reasoning_effort"))
+    }
+
     @Test fun `connection test knows the HTTP code`() {
         answer = { if (it.requestURI.path == "/health") it.answer(200, """{"status":"ok"}""") else it.answer(500, "") }
         assertEquals(500, ConnectionTest(backend).run(config, Cancellation()).last().httpCode)

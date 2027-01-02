@@ -83,14 +83,23 @@ internal class LlmBackend(
             .put("model", config.model)
             .put("messages", messages)
             .put("stream", false)
-        if (config.thinking == Thinking.OFF) {
-            // Both are needed: the first is for older servers. The second also clears an effort that the server was started
-            // with, because some models answer "thinking off" together with an effort with an error
-            json.put("chat_template_kwargs", JSONObject().put("enable_thinking", false)).put("reasoning_effort", "none")
-        }
         request.options.maxTokens?.let { json.put("max_tokens", it) }
         request.options.temperature?.let { json.put("temperature", it) }
         request.options.topP?.let { json.put("top_p", it) }
+
+        // What the app passes on replaces everything above. ChatCodec already refused the names it may not set
+        val extra = request.options.extraJson?.let(ChatCodec::parseExtra) ?: JSONObject()
+        for (name in extra.keys()) json.put(name, extra.get(name))
+
+        // A mix of the app's and Via Link's settings for thinking could conflict, so it's one or the other
+        val template = json.optJSONObject("chat_template_kwargs")
+        val appDecides = json.has("reasoning_effort") || template?.has("enable_thinking") == true || template?.has("reasoning_effort") == true
+        if (config.thinking == Thinking.OFF && !appDecides) {
+            // Both are needed: the first is for older servers. The second also clears an effort that the server was started
+            // with, because some models answer "thinking off" together with an effort with an error
+            json.put("chat_template_kwargs", (template ?: JSONObject()).put("enable_thinking", false))
+            json.put("reasoning_effort", "none")
+        }
         return json.toString().toByteArray()
     }
 
