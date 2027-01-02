@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Via Link</string>
+    <string name="section_llm">Language model (llm)</string>
+    <string name="address">Server address</string>
+    <string name="address_hint" translatable="false">https://llm.example.com</string>
+    <string name="address_invalid">Enter an HTTPS address, such as https://llm.example.com</string>
+    <string name="model">Model name</string>
+    <string name="model_hint" translatable="false">your-model-name</string>
+    <string name="model_missing">Enter the model name</string>
+    <string name="thinking">Thinking, unless an app sets its own</string>
+    <string name="thinking_off">Off</string>
+    <string name="thinking_server">Leave it to the server</string>
+    <string name="thinking_note">Off is faster. Choose the other one if your model refuses to turn thinking off. Apps never get the model\'s thoughts.</string>
+    <string name="thinking_hint">The server\'s console shows the reason. If it is about thinking or reasoning, change Thinking above.</string>
+    <string name="with_http_code">%1$s (HTTP %2$d)</string>
+    <string name="timeout_status">Time limit for each try of a status check</string>
+    <string name="timeout_connect">Time limit for connecting</string>
+    <string name="timeout_reply">Time limit for the full reply, unless an app sets its own</string>
+    <plurals name="seconds">
+        <item quantity="one">%d second</item>
+        <item quantity="other">%d seconds</item>
+    </plurals>
+    <plurals name="minutes">
+        <item quantity="one">%d minute</item>
+        <item quantity="other">%d minutes</item>
+    </plurals>
+    <string name="recommended">%s (recommended)</string>
+    <string name="save">Save</string>
+    <string name="saved">Saved</string>
+
+    <string name="test_start">Test connection</string>
+    <string name="test_stop">Stop test</string>
+    <string name="test_running">Testing…</string>
+    <string name="test_stopped">Test stopped</string>
+    <string name="test_note">Uses the values above, even if they aren\'t saved yet. Sends a made-up question.</string>
+    <string name="step_address">Address</string>
+    <string name="step_certificate">Certificate</string>
+    <string name="step_health">Health</string>
+    <string name="step_chat">Sample chat</string>
+    <string name="step_passed">✓ %s: OK</string>
+    <string name="step_failed">✗ %1$s: %2$s</string>
+    <string name="step_not_run">– %s: not run</string>
+
+    <string name="certificate_not_trusted">not trusted. Install your server\'s root certificate in Android\'s settings as a CA certificate</string>
+    <string name="certificate_expired">expired or not valid yet. Also check the phone\'s date</string>
+    <string name="certificate_wrong_name">is for another name than the one in the address</string>
+    <string name="certificate_no_https">the server didn\'t answer with HTTPS. Check the port</string>
+    <string name="reason_dns">the name can\'t be found. Check the spelling, Wi-Fi or VPN</string>
+    <string name="reason_unreachable">no answer. Check that the computer is on and that the phone is on the right network</string>
+    <string name="reason_timeout">no answer in time</string>
+    <string name="reason_connection_lost">the connection broke</string>
+    <string name="reason_redirected">the server redirects to another address, which Via Link doesn\'t follow</string>
+    <string name="reason_loading">the model is still loading. Try again in a while</string>
+    <string name="reason_too_long">the conversation is too long for the model</string>
+    <string name="reason_busy">the server is busy</string>
+    <string name="reason_no_answer">the model returned no answer, only reasoning or nothing</string>
+    <string name="reason_server_error">unexpected answer from the server</string>
+
+    <string name="resolving">Looking up the IP address…</string>
+    <string name="resolved_override">IP address: %s (from your DNS overrides)</string>
+    <string name="resolved_system">IP address: %s (from the system\'s DNS)</string>
+    <string name="resolved_not_needed">IP address: %s (no DNS needed)</string>
+    <string name="resolved_failed">IP address: not found by the system\'s DNS</string>
+
+    <string name="section_network">Network, for all services</string>
+    <string name="dns_overrides">DNS overrides</string>
+    <string name="dns_note">Names in this list always lead to the IP address you set. If it can\'t be reached, the service is unavailable. All other names use the system\'s DNS.\n\n*.example.com stands for every name that ends with .example.com, but not for example.com itself. A full name comes before a wildcard, and a longer wildcard before a shorter one.</string>
+    <string name="dns_empty">No overrides yet</string>
+    <string name="dns_add">Add override</string>
+    <string name="dns_edit">Edit override</string>
+    <string name="dns_delete">Delete</string>
+    <string name="dns_use">Use the override for %s</string>
+    <string name="dns_domain">Domain</string>
+    <string name="dns_domain_hint" translatable="false">llm.example.com</string>
+    <string name="dns_domain_invalid">Enter a name such as llm.example.com or *.example.com, without https:// or a port</string>
+    <string name="dns_domain_duplicate">This domain is already in the list</string>
+    <string name="dns_ip">IP address</string>
+    <string name="dns_ip_hint" translatable="false">192.0.2.1</string>
+    <string name="dns_ip_invalid">Enter a complete IPv4 or IPv6 address, such as 192.0.2.1</string>
+
+    <string name="section_usage">Recent use</string>
+    <string name="usage_note">Only the app, the service and the time are kept. Requests and replies are never stored.</string>
+    <string name="usage_empty">Nothing yet</string>
+    <string name="usage_entry">%1$s · %2$s · %3$s</string>
+    <string name="usage_clear">Clear</string>
+    <string name="section_key">Signing key (SHA-256)</string>
+    <string name="key_note">Only apps signed with this key can use Via Link.</string>
+</resources>

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Not DeviceDefault: phone makers change its colors, which made the chosen values invisible on a real phone.
+         All colors are set here, and SettingsActivityTest checks the contrast. The dark one is in values-night. -->
+    <style name="AppTheme" parent="@android:style/Theme.Material.Light">
+        <item name="android:windowBackground">@color/background</item>
+        <item name="android:colorBackground">@color/background</item>
+        <item name="android:colorBackgroundFloating">@color/popup</item>
+        <item name="android:colorPrimary">@color/background</item>
+        <item name="android:statusBarColor">@color/background</item>
+        <item name="android:navigationBarColor">@color/background</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:colorAccent">@color/accent</item>
+        <item name="android:colorButtonNormal">@color/button</item>
+        <item name="android:textColorPrimary">@color/text</item>
+        <item name="android:textColorSecondary">@color/text_secondary</item>
+        <item name="android:textColorHint">@color/hint</item>
+        <item name="android:forceDarkAllowed">false</item>
+    </style>
+</resources>

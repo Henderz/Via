@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingHorizontal="20dp">
+
+    <TextView
+        style="@style/Label"
+        android:labelFor="@id/edit_domain"
+        android:text="@string/dns_domain" />
+
+    <EditText
+        android:id="@+id/edit_domain"
+        style="@style/Control"
+        android:hint="@string/dns_domain_hint"
+        android:importantForAutofill="no"
+        android:inputType="textUri" />
+
+    <TextView
+        style="@style/Label"
+        android:labelFor="@id/edit_ip"
+        android:text="@string/dns_ip" />
+
+    <EditText
+        android:id="@+id/edit_ip"
+        style="@style/Control"
+        android:hint="@string/dns_ip_hint"
+        android:importantForAutofill="no"
+        android:inputType="textNoSuggestions" />
+</LinearLayout>

@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fitsSystemWindows="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="16dp">
+
+        <Button
+            android:id="@+id/check_status"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/check_status" />
+
+        <Button
+            android:id="@+id/send_sample"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/send_sample" />
+
+        <Button
+            android:id="@+id/send_long"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/send_long" />
+
+        <Button
+            android:id="@+id/cancel"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/cancel" />
+
+        <TextView
+            android:id="@+id/output"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="@string/idle"
+            android:textIsSelectable="true" />
+    </LinearLayout>
+</ScrollView>

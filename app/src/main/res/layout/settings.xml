@@ -1,0 +1,151 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fitsSystemWindows="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="16dp">
+
+        <TextView
+            style="@style/Section"
+            android:text="@string/section_llm" />
+
+        <TextView
+            style="@style/Label"
+            android:labelFor="@id/address"
+            android:text="@string/address" />
+
+        <EditText
+            android:id="@+id/address"
+            style="@style/Control"
+            android:hint="@string/address_hint"
+            android:importantForAutofill="no"
+            android:inputType="textUri" />
+
+        <TextView
+            android:id="@+id/resolved"
+            style="@style/Label"
+            android:layout_marginTop="4dp"
+            android:textIsSelectable="true" />
+
+        <TextView
+            style="@style/Label"
+            android:labelFor="@id/model"
+            android:text="@string/model" />
+
+        <EditText
+            android:id="@+id/model"
+            style="@style/Control"
+            android:hint="@string/model_hint"
+            android:importantForAutofill="no"
+            android:inputType="textNoSuggestions" />
+
+        <TextView
+            style="@style/Label"
+            android:labelFor="@id/thinking"
+            android:text="@string/thinking" />
+
+        <Spinner
+            android:id="@+id/thinking"
+            style="@style/Control"
+            android:popupBackground="@color/popup" />
+
+        <TextView
+            style="@style/Label"
+            android:layout_marginTop="0dp"
+            android:text="@string/thinking_note" />
+
+        <TextView
+            style="@style/Label"
+            android:labelFor="@id/timeout_status"
+            android:text="@string/timeout_status" />
+
+        <Spinner
+            android:id="@+id/timeout_status"
+            style="@style/Control"
+            android:popupBackground="@color/popup" />
+
+        <TextView
+            style="@style/Label"
+            android:labelFor="@id/timeout_connect"
+            android:text="@string/timeout_connect" />
+
+        <Spinner
+            android:id="@+id/timeout_connect"
+            style="@style/Control"
+            android:popupBackground="@color/popup" />
+
+        <TextView
+            style="@style/Label"
+            android:labelFor="@id/timeout_reply"
+            android:text="@string/timeout_reply" />
+
+        <Spinner
+            android:id="@+id/timeout_reply"
+            style="@style/Control"
+            android:popupBackground="@color/popup" />
+
+        <Button
+            android:id="@+id/save"
+            style="@style/Control"
+            android:text="@string/save" />
+
+        <Button
+            android:id="@+id/test"
+            style="@style/Control"
+            android:text="@string/test_start" />
+
+        <TextView
+            style="@style/Label"
+            android:text="@string/test_note" />
+
+        <TextView
+            android:id="@+id/test_result"
+            style="@style/Label"
+            android:textIsSelectable="true" />
+
+        <TextView
+            style="@style/Section"
+            android:text="@string/section_network" />
+
+        <Button
+            android:id="@+id/dns_overrides"
+            style="@style/Control"
+            android:text="@string/dns_overrides" />
+
+        <TextView
+            style="@style/Section"
+            android:text="@string/section_usage" />
+
+        <TextView
+            style="@style/Label"
+            android:text="@string/usage_note" />
+
+        <TextView
+            android:id="@+id/usage"
+            style="@style/Label"
+            android:textIsSelectable="true" />
+
+        <Button
+            android:id="@+id/clear_usage"
+            style="@style/Control"
+            android:text="@string/usage_clear" />
+
+        <TextView
+            style="@style/Section"
+            android:text="@string/section_key" />
+
+        <TextView
+            style="@style/Label"
+            android:text="@string/key_note" />
+
+        <TextView
+            android:id="@+id/fingerprint"
+            style="@style/Label"
+            android:textIsSelectable="true" />
+    </LinearLayout>
+</ScrollView>

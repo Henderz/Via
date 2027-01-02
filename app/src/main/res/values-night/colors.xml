@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="background">#121316</color>
+    <color name="popup">#2A2C31</color>
+    <color name="text">#F1F1F4</color>
+    <color name="text_secondary">#C2C5CC</color>
+    <color name="hint">#9A9DA5</color>
+    <color name="accent">#9CC3F5</color>
+    <color name="button">#3A3F47</color>
+</resources>

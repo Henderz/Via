@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Via Link Test</string>
+    <string name="check_status">Check status</string>
+    <string name="send_sample">Send sample chat</string>
+    <string name="send_long">Send long sample (to test Cancel)</string>
+    <string name="cancel">Cancel</string>
+    <string name="idle">This app has no internet permission. Everything goes through Via Link.</string>
+    <string name="waiting">Waiting…</string>
+</resources>
