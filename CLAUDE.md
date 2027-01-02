@@ -62,7 +62,8 @@ The first client is the keyboard Vox. Must run on Android 12.
 
 The AIDL files are in `client/src/main/aidl`. Installed apps keep using the version they were built with, so never change, remove or
 renumber a method or a `Reason` code, only add new ones at the end. `InterfaceCompatibilityTest` compares them with `client/api/v1`.
-Until the owner publishes `client-v1.0.0`, version 1 can still change, but only with their agreement. **Don't publish it without being asked.**
+Version 1 is final. `release-client.yml` publishes the library as a GitHub release, started by hand on `main`. A published version never
+changes, because the apps pin its checksum. **Don't publish a version without being asked.**
 
 Use the same Gradle, Android plugin and Kotlin versions as Vox, or older ones. `:client` needs minSdk 21, because Vox has it.
 

@@ -45,7 +45,28 @@ ChatOptions(extraJson = """{"reasoning_effort":"low","top_k":20}""")
 
 Only `model`, `messages` and `stream` are refused.
 
-It needs no permission and has no dependencies besides Kotlin's standard library. It isn't published yet.
+It needs no permission and has no dependencies besides Kotlin's standard library. It is published as a [release](../../releases):
+
+```kotlin
+repositories {
+    exclusiveContent {
+        forRepository {
+            ivy {
+                url = uri("https://github.com/Henderz/Via/releases/download")
+                patternLayout { artifact("client-v[revision]/[module]-[revision].[ext]") }
+                metadataSources { artifact() }
+            }
+        }
+        filter { includeModule("com.via.link", "client") }
+    }
+}
+dependencies {
+    implementation("com.via.link:client:1.0.0@aar")
+}
+```
+
+The release notes have the SHA-256 for `gradle/verification-metadata.xml`.
+
 `testclient` is a tiny app that uses it. See [CLAUDE.md](CLAUDE.md) for the rules of this project and how to build it.
 
 ## License
