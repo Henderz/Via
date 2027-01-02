@@ -82,7 +82,7 @@ class SameKeyTest {
 
     @Test fun ownTimeLimit() {
         val start = System.nanoTime()
-        assertEquals(ChatResult.Failed(Reason.TIMEOUT), chat(ChatMessage(Role.USER, "hang timeout"), options = ChatOptions(timeoutSeconds = 2)))
+        assertEquals(ChatResult.Failed(Reason.TIMEOUT), chat(ChatMessage(Role.USER, "hang timeout"), options = ChatOptions(replyTimeoutSeconds = 2)))
         assertTrue((System.nanoTime() - start) / 1e9 < 10)
     }
 

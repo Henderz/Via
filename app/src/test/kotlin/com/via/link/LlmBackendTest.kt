@@ -179,11 +179,11 @@ class LlmBackendTest {
     @Test fun `app can choose its own time limit`() {
         answer = { finish.await(10, TimeUnit.SECONDS) }
         val longer = LlmConfig(config.address, config.model, 1000, 1000, 60_000)
-        val shorter = ChatCodec.Request(request.messages, ChatOptions(timeoutSeconds = 1))
+        val shorter = ChatCodec.Request(request.messages, ChatOptions(replyTimeoutSeconds = 1))
         assertTrue(seconds { assertFails(Reason.TIMEOUT) { backend.chat(longer, shorter, Cancellation()) } } < 3)
         // and a longer one than in the settings, which is 1.5 s here
         answer = { Thread.sleep(2500); it.answer(200, """{"choices":[{"message":{"content":"late"}}]}""") }
-        assertEquals("late", chat(ChatCodec.Request(request.messages, ChatOptions(timeoutSeconds = 20))).text)
+        assertEquals("late", chat(ChatCodec.Request(request.messages, ChatOptions(replyTimeoutSeconds = 20))).text)
     }
 
     @Test fun `status check has a limit for everything together`() {
@@ -206,7 +206,7 @@ class LlmBackendTest {
 
     @Test fun `sends only what is expected`() {
         content("Hello")
-        val options = ChatOptions(maxTokens = 7, temperature = 0.5, topP = 0.9, timeoutSeconds = 30)
+        val options = ChatOptions(maxTokens = 7, temperature = 0.5, topP = 0.9, replyTimeoutSeconds = 30)
         assertEquals("Hello", chat(ChatCodec.Request(request.messages, options)).text)
         val sent = received.single()
         assertEquals("POST /v1/chat/completions", "${sent.method} ${sent.path}")

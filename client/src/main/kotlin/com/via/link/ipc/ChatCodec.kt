@@ -26,7 +26,7 @@ object ChatCodec {
         options.maxTokens?.let { json.put("maxTokens", it) }
         options.temperature?.let { json.put("temperature", it) }
         options.topP?.let { json.put("topP", it) }
-        options.timeoutSeconds?.let { json.put("timeoutSeconds", it) }
+        options.replyTimeoutSeconds?.let { json.put("replyTimeoutSeconds", it) }
         return json.toString().toByteArray()
     }
 
@@ -34,7 +34,7 @@ object ChatCodec {
     fun decodeRequest(bytes: ByteArray): Request {
         try {
             val json = JSONObject(String(bytes, Charsets.UTF_8))
-            onlyKeys(json, setOf("messages", "maxTokens", "temperature", "topP", "timeoutSeconds"))
+            onlyKeys(json, setOf("messages", "maxTokens", "temperature", "topP", "replyTimeoutSeconds"))
             val list = json.getJSONArray("messages")
             val messages = (0 until list.length()).map { i ->
                 val item = list.getJSONObject(i)
@@ -46,7 +46,7 @@ object ChatCodec {
                 maxTokens = integer(json, "maxTokens"),
                 temperature = number(json, "temperature")?.toDouble(),
                 topP = number(json, "topP")?.toDouble(),
-                timeoutSeconds = integer(json, "timeoutSeconds"),
+                replyTimeoutSeconds = integer(json, "replyTimeoutSeconds"),
             )
             validate(messages, options)
             return Request(messages, options)
@@ -73,7 +73,7 @@ object ChatCodec {
         require(options.maxTokens == null || options.maxTokens in 1..MAX_TOKENS_LIMIT, "maxTokens out of range")
         require(options.temperature == null || options.temperature in 0.0..2.0, "temperature out of range")
         require(options.topP == null || (options.topP > 0.0 && options.topP <= 1.0), "topP out of range")
-        require(options.timeoutSeconds == null || options.timeoutSeconds in 1..MAX_TIMEOUT_SECONDS, "timeoutSeconds out of range")
+        require(options.replyTimeoutSeconds == null || options.replyTimeoutSeconds in 1..MAX_TIMEOUT_SECONDS, "replyTimeoutSeconds out of range")
     }
 
     private fun number(json: JSONObject, key: String): Number? =

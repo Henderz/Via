@@ -60,7 +60,7 @@ internal class LlmBackend(
     fun chat(config: LlmConfig, request: ChatCodec.Request, cancellation: Cancellation): ChatCodec.Reply {
         val body = requestBody(config.model, request)
         // an app can choose its own limit, this is never sent to the server
-        val replyTimeoutMs = request.options.timeoutSeconds?.let { it * 1000 } ?: config.replyTimeoutMs
+        val replyTimeoutMs = request.options.replyTimeoutSeconds?.let { it * 1000 } ?: config.replyTimeoutMs
         val response = retryOnce(cancellation) {
             exchange(config.address.chat, config.connectTimeoutMs, replyTimeoutMs, body, cancellation)
         }
