@@ -10,13 +10,17 @@ class ServerTest {
     private val arguments = InstrumentationRegistry.getArguments()
     private val address get() = arguments.getString("address")!!
 
+    /** Such as "llm.invalid=10.0.2.2". */
+    private val overrides get() = listOfNotNull(arguments.getString("override")?.split('=')?.let { (domain, ip) -> DnsOverride(domain, ip) })
+
     @Test fun configure() {
         Settings(context).save(address, "your-model-name", mapOf(Timeout.REPLY to 120))
+        DnsOverrides(context).save(overrides)
         UsageLog(context).clear()
     }
 
     @Test fun connection() {
-        val results = ConnectionTest().run(Settings.config(address, "your-model-name") { it.recommended }!!, Cancellation())
+        val results = ConnectionTest(LlmBackend(Network(overrides))).run(Settings.config(address, "your-model-name") { it.recommended }!!, Cancellation())
         val failed = results.find { it.outcome == ConnectionTest.Outcome.FAILED }
         assertEquals(arguments.getString("expected"), failed?.run { "$step-$reason-$certificate" } ?: "passed")
     }

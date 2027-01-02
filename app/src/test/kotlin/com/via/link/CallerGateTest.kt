@@ -57,7 +57,7 @@ class CallerGateTest {
         uid(10004, "extra")
         uid(10005, "same", "different")
         gate = CallerGate(context)
-        llm = LlmService(gate, LlmBackend(), { null }, {})
+        llm = LlmService(gate, LlmBackend(Network(emptyList())), { null }, {})
         root = ViaLinkService.Root(gate) { if (it == "llm") llm else null }
     }
 

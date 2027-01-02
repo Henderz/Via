@@ -4,7 +4,8 @@ An Android app that lets my other apps, which have no internet permission, use s
 
 - Apps ask for a service by name. Only the settings of Via Link decide which server and model that is.
 - Only apps signed with the same key as Via Link are accepted. Android tells who is calling, and it's checked on every call.
-- HTTPS only, and only certificates that were installed on the phone by its user are trusted.
+- HTTPS only. Certificates from the system and those installed by the user are trusted, and the name must match.
+- A list of DNS overrides can lead names, including wildcards such as `*.example.com`, to fixed IP addresses for all services.
 - Requests and replies are never stored or logged. Via Link shows only which app used which service, and when.
 - `INTERNET` is its only permission.
 
@@ -12,9 +13,10 @@ The only service for now is `llm`, a [llama.cpp](https://github.com/ggml-org/lla
 
 ## Setup
 
-1. Install the root certificate of your server in Android's settings, as a **CA certificate**. Certificates from public authorities are not accepted.
+1. If your server has its own root certificate, such as Caddy's, install it in Android's settings as a **CA certificate**.
 2. Install the Via Link APK from the newest run of [Build signed APKs](../../actions/workflows/build.yml).
 3. Open Via Link, enter the address (such as `https://llm.example.com`) and the model's name, tap **Test connection**, then **Save**.
+   If the phone's DNS doesn't know the name, add it under **DNS overrides**.
 
 Leave llama.cpp's `--context-shift` off, which is its default. With it, the server drops the oldest text when a long reply fills its memory.
 Without it, apps are told that the conversation is too long or that the reply was cut off.

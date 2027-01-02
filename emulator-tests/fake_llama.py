@@ -99,4 +99,5 @@ def serve(port, name):
 
 serve(8443, "right")
 serve(8444, "wrong")
+serve(8445, "named")
 event("ready")

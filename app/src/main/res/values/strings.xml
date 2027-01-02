@@ -51,6 +51,28 @@
     <string name="reason_no_answer">the model returned no answer, only reasoning or nothing</string>
     <string name="reason_server_error">unexpected answer from the server</string>
 
+    <string name="resolving">Looking up the IP address…</string>
+    <string name="resolved_override">IP address: %s (from your DNS overrides)</string>
+    <string name="resolved_system">IP address: %s (from the system\'s DNS)</string>
+    <string name="resolved_not_needed">IP address: %s (no DNS needed)</string>
+    <string name="resolved_failed">IP address: not found by the system\'s DNS</string>
+
+    <string name="section_network">Network, for all services</string>
+    <string name="dns_overrides">DNS overrides</string>
+    <string name="dns_note">Names in this list always lead to the IP address you set. If it can\'t be reached, the service is unavailable. All other names use the system\'s DNS.\n\n*.example.com stands for every name that ends with .example.com, but not for example.com itself. A full name comes before a wildcard, and a longer wildcard before a shorter one.</string>
+    <string name="dns_empty">No overrides yet</string>
+    <string name="dns_add">Add override</string>
+    <string name="dns_edit">Edit override</string>
+    <string name="dns_delete">Delete</string>
+    <string name="dns_use">Use the override for %s</string>
+    <string name="dns_domain">Domain</string>
+    <string name="dns_domain_hint" translatable="false">llm.example.com</string>
+    <string name="dns_domain_invalid">Enter a name such as llm.example.com or *.example.com, without https:// or a port</string>
+    <string name="dns_domain_duplicate">This domain is already in the list</string>
+    <string name="dns_ip">IP address</string>
+    <string name="dns_ip_hint" translatable="false">192.0.2.1</string>
+    <string name="dns_ip_invalid">Enter a complete IPv4 or IPv6 address, such as 192.0.2.1</string>
+
     <string name="section_usage">Recent use</string>
     <string name="usage_note">Only the app, the service and the time are kept. Requests and replies are never stored.</string>
     <string name="usage_empty">Nothing yet</string>

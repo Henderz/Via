@@ -27,6 +27,12 @@
             android:inputType="textUri" />
 
         <TextView
+            android:id="@+id/resolved"
+            style="@style/Label"
+            android:layout_marginTop="4dp"
+            android:textIsSelectable="true" />
+
+        <TextView
             style="@style/Label"
             android:labelFor="@id/model"
             android:text="@string/model" />
@@ -86,6 +92,15 @@
             android:id="@+id/test_result"
             style="@style/Label"
             android:textIsSelectable="true" />
+
+        <TextView
+            style="@style/Section"
+            android:text="@string/section_network" />
+
+        <Button
+            android:id="@+id/dns_overrides"
+            style="@style/Control"
+            android:text="@string/dns_overrides" />
 
         <TextView
             style="@style/Section"

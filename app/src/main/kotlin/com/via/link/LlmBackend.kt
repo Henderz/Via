@@ -2,16 +2,21 @@ package com.via.link
 
 import com.via.link.client.Reason
 import com.via.link.ipc.ChatCodec
+import okhttp3.Call
+import okhttp3.Connection
+import okhttp3.EventListener
+import okhttp3.HttpUrl
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.Request
+import okhttp3.RequestBody
+import okio.BufferedSink
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InputStream
-import java.net.HttpURLConnection
-import java.net.InetAddress
 import java.net.SocketTimeoutException
-import java.net.URL
 import java.net.UnknownHostException
 import java.security.cert.CertificateException
 import java.security.cert.CertificateExpiredException
@@ -19,10 +24,12 @@ import java.security.cert.CertificateNotYetValidException
 import java.security.cert.CertPathValidatorException
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executors
+import java.util.concurrent.Future
 import java.util.concurrent.ScheduledThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 import javax.net.ssl.SSLException
 import javax.net.ssl.SSLPeerUnverifiedException
 
@@ -38,8 +45,7 @@ internal enum class Health { READY, LOADING }
 
 /** Talks to a llama.cpp server. Only uses GET /health and POST /v1/chat/completions. */
 internal class LlmBackend(
-    private val open: (URL) -> HttpURLConnection = { it.openConnection() as HttpURLConnection },
-    private val resolve: (String) -> Unit = { InetAddress.getAllByName(it) },
+    private val network: Network,
     private val dnsRetryDelayMs: Long = 2500,
     private val healthLimitMs: Long = 8000,
 ) {
@@ -148,63 +154,70 @@ internal class LlmBackend(
      * [end] is when all of it has to be finished.
      */
     private fun exchange(
-        url: URL,
+        url: HttpUrl,
         connectTimeoutMs: Int,
         replyTimeoutMs: Int,
         body: ByteArray?,
         cancellation: Cancellation,
         end: Long = Long.MAX_VALUE,
     ): Response {
-        fun atMost(ms: Int) = minOf(ms.toLong(), end - now()).coerceAtLeast(1).toInt() // 0 would mean no limit
+        fun atMost(ms: Int) = minOf(ms.toLong(), end - now()).coerceAtLeast(1) // 0 would mean no limit
         if (cancellation.isCancelled) throw CancelledException()
-        lookUp(url.host.removeSurrounding("[", "]"), atMost(connectTimeoutMs))
+        lookUp(url.host, atMost(connectTimeoutMs))
 
-        val connection = open(url)
-        connection.instanceFollowRedirects = false
-        connection.useCaches = false
-        connection.connectTimeout = atMost(connectTimeoutMs)
-        connection.readTimeout = atMost(replyTimeoutMs)
-        // never reuse a connection, a stale one would fail after the request was sent
-        connection.setRequestProperty("Connection", "close")
-        connection.setRequestProperty("Accept-Encoding", "identity")
-        connection.setRequestProperty("User-Agent", "ViaLink") // the default contains the phone's model
-        if (body != null) {
-            connection.requestMethod = "POST"
-            connection.doOutput = true
-            connection.setRequestProperty("Content-Type", "application/json")
-            connection.setFixedLengthStreamingMode(body.size) // also keeps Android from sending it a second time
-        }
+        val request = Request.Builder().url(url)
+            .header("Accept-Encoding", "identity")
+            .header("User-Agent", "ViaLink")
+            .apply { if (body != null) post(OneShotBody(body)) }
+            .build()
 
         val timedOut = AtomicBoolean()
-        var connected = false
-        cancellation.onCancel { connection.disconnect() }
-        val giveUp = Runnable {
-            timedOut.set(true)
-            connection.disconnect()
+        val connected = AtomicBoolean()
+        val watchdog = AtomicReference<Future<*>>()
+        fun giveUpAfter(call: Call, ms: Long) {
+            val next = TIMER.schedule({
+                timedOut.set(true)
+                THREADS.execute(call::cancel)
+            }, ms, TimeUnit.MILLISECONDS)
+            watchdog.getAndSet(next)?.cancel(false)
         }
-        var watchdog = TIMER.schedule(giveUp, atMost(2 * connectTimeoutMs).toLong(), TimeUnit.MILLISECONDS) // also covers the TLS handshake
+
+        val call = network.client.newBuilder()
+            .connectTimeout(atMost(connectTimeoutMs), TimeUnit.MILLISECONDS)
+            .readTimeout(atMost(replyTimeoutMs), TimeUnit.MILLISECONDS)
+            .writeTimeout(atMost(replyTimeoutMs), TimeUnit.MILLISECONDS)
+            .eventListener(object : EventListener() {
+                override fun connectionAcquired(call: Call, connection: Connection) {
+                    connected.set(true)
+                    giveUpAfter(call, atMost(replyTimeoutMs))
+                }
+            })
+            .build()
+            .newCall(request)
+        cancellation.onCancel { call.cancel() }
+        giveUpAfter(call, atMost(2 * connectTimeoutMs)) // also covers the TLS handshake
         try {
-            connection.connect()
-            watchdog.cancel(false)
-            connected = true
-            // disconnect() may have come too early to have an effect
-            if (cancellation.isCancelled) throw CancelledException()
-            watchdog = TIMER.schedule(giveUp, atMost(replyTimeoutMs).toLong(), TimeUnit.MILLISECONDS)
-            if (body != null) connection.outputStream.use { it.write(body) }
-            val code = connection.responseCode
-            val stream = if (code >= 400) connection.errorStream else connection.inputStream
-            return Response(code, stream?.use { readLimited(it, if (code == 200) MAX_BODY_BYTES else MAX_ERROR_BYTES) {
-                timedOut.get() || cancellation.isCancelled
-            } } ?: ByteArray(0))
+            call.execute().use { response ->
+                val limit = if (response.code == 200) MAX_BODY_BYTES else MAX_ERROR_BYTES
+                return Response(response.code, readLimited(response.body.byteStream(), limit) {
+                    timedOut.get() || cancellation.isCancelled
+                })
+            }
         } catch (e: IOException) {
-            throw translate(e, cancellation, timedOut.get(), connected)
-        } catch (e: RuntimeException) {
-            // Android's HTTP code can throw these if the connection is closed by another thread
-            throw translate(e, cancellation, timedOut.get(), connected)
+            throw translate(e, cancellation, timedOut.get(), connected.get())
         } finally {
-            watchdog.cancel(false)
+            watchdog.get().cancel(false)
             cancellation.onCancel { }
-            connection.disconnect()
+        }
+    }
+
+    /** Keeps OkHttp from sending it a second time if the connection breaks, or the reply would be generated twice. */
+    private class OneShotBody(private val bytes: ByteArray) : RequestBody() {
+        override fun contentType() = JSON
+        override fun contentLength() = bytes.size.toLong()
+        override fun isOneShot() = true
+        override fun writeTo(sink: BufferedSink) {
+            sink.write(bytes)
         }
     }
 
@@ -227,11 +240,14 @@ internal class LlmBackend(
         }
     }
 
-    /** Separate from connecting, because Android has no timeout for it. The result is reused right afterwards. */
-    fun lookUp(host: String, timeoutMs: Int) {
-        val lookup = LOOKUPS.submit { resolve(host) }
+    /**
+     * Separate from connecting, because Android has no time limit for it. The system remembers the result for 2 s, so
+     * that OkHttp gets it at once.
+     */
+    private fun lookUp(host: String, timeoutMs: Long) {
+        val lookup = THREADS.submit { network.dns.lookup(host) }
         try {
-            lookup.get(timeoutMs.toLong(), TimeUnit.MILLISECONDS)
+            lookup.get(timeoutMs, TimeUnit.MILLISECONDS)
         } catch (_: ExecutionException) {
             throw BackendException(Reason.DNS)
         } catch (_: TimeoutException) {
@@ -258,6 +274,7 @@ internal class LlmBackend(
     private companion object {
         const val MAX_BODY_BYTES = 16 * 1024 * 1024 // more than a reply may have, because it can include reasoning
         const val MAX_ERROR_BYTES = 256 * 1024
+        val JSON = "application/json".toMediaType()
         const val MIN_ATTEMPT_MS = 1000
         fun now() = System.nanoTime() / 1_000_000
         val CONTEXT_MESSAGES = listOf(
@@ -266,7 +283,7 @@ internal class LlmBackend(
             "context size has been exceeded",
         )
         val TIMER = ScheduledThreadPoolExecutor(1) { Thread(it).apply { isDaemon = true } }.apply { removeOnCancelPolicy = true }
-        val LOOKUPS = Executors.newCachedThreadPool { Thread(it).apply { isDaemon = true } }
+        val THREADS = Executors.newCachedThreadPool { Thread(it).apply { isDaemon = true } }
     }
 }
 

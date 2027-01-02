@@ -30,15 +30,27 @@ The first client is the keyboard Vox. Must run on Android 12.
 
 ## Security
 
-- `network_security_config.xml` applies to the whole app: HTTPS only, only user-installed certificates, hostname checks stay on.
+- `network_security_config.xml` applies to the whole app: HTTPS only, certificates from the system and from the user, hostname checks
+  stay on. It can't be limited to one domain, because the owner sets the servers in the app.
   Don't pin the server's certificate, because Caddy renews it often. Don't follow redirects.
 - **`INTERNET` is the only permission of `:app`. `:client` and `:testclient` have none.** The build and the workflow fail on any other.
-  AndroidX's internal one isn't needed, because the apps don't use AndroidX. If that ever changes, allow only that one.
-- **Keep `targetSdk` at 36.** From 37, Android 17 requires `ACCESS_LOCAL_NETWORK` to reach a home network. Ask the owner first.
-- No analytics or trackers, and as few dependencies as possible. Currently only Kotlin's standard library.
+  AndroidX's internal one isn't needed at the moment. If that ever changes, allow only that one.
+- **Keep `targetSdk` at 36.** `compileSdk` can be higher. From 37, Android 17 requires `ACCESS_LOCAL_NETWORK` to reach a home network. Ask the owner first.
+- No analytics or trackers, and as few dependencies as possible. `:client` only has Kotlin's standard library.
+  `:app` also has OkHttp, for the DNS overrides.
 - **This repository is public, and so are build logs and artifacts.** Never commit the owner's server address, IP or model name.
   Use `https://llm.example.com` and `your-model-name` in code, tests, docs, commits and pull requests. `10.0.2.2` is the emulator's fixed address for its host.
 - Keep settings out of Android's backup and device transfer: `allowBackup="false"` and both rule files in `res/xml`.
+
+## DNS overrides
+
+- The owner's list of names and IP addresses, in its own screen. Empty at first. Exact names come first, then the longest wildcard.
+- **Every service must use `Network`**, which has the only HTTP client. It asks the list first, and the system only if nothing matches.
+- If an entry matches, only its IP address is used. If it can't be reached, the service is unavailable. Never fall back to the system's DNS.
+- The name stays in the URL, so that TLS and Caddy see it. Never put the IP address into the URL instead.
+- An edit applies at once: open connections are closed, and `OverrideDns` being a data class keeps OkHttp from reusing busy ones later.
+- Every service's settings show the IP address and where it comes from (`ResolvedAddress`), and have a test button.
+- Use `example.com` and `192.0.2.x` in examples, never the owner's names or addresses.
 
 ## Interface
 

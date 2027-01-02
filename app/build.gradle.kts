@@ -6,7 +6,7 @@ plugins {
 
 android {
     namespace = "com.via.link"
-    compileSdk = 36
+    compileSdk = 37 // needed by OkHttp, has no effect on permissions
 
     defaultConfig {
         applicationId = "com.via.link"
@@ -72,6 +72,7 @@ androidComponents.onVariants { variant ->
 
 dependencies {
     implementation(project(":client"))
+    implementation("com.squareup.okhttp3:okhttp:5.5.1") // for the DNS overrides, brings no permission
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.16.1")

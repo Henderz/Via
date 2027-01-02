@@ -15,7 +15,7 @@ class ViaLinkService : Service() {
         gate = CallerGate(this)
         val settings = Settings(this)
         val usage = UsageLog(this)
-        llm = LlmService(gate, LlmBackend(), settings::llm) { uid ->
+        llm = LlmService(gate, LlmBackend(Network.get(this)), settings::llm) { uid ->
             packageManager.getPackagesForUid(uid)?.firstOrNull()?.let { usage.add(Protocol.SERVICE_LLM, it) }
         }
     }

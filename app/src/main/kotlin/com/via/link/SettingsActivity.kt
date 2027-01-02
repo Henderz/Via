@@ -1,6 +1,7 @@
 package com.via.link
 
 import android.app.Activity
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.text.format.DateUtils
@@ -24,6 +25,7 @@ class SettingsActivity : Activity() {
     private lateinit var timeouts: Map<Timeout, Spinner>
     private lateinit var testButton: Button
     private lateinit var testResult: TextView
+    private lateinit var resolved: ResolvedAddress
     private var runningTest: Cancellation? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -50,6 +52,10 @@ class SettingsActivity : Activity() {
             spinner.setSelection(timeout.choices.indexOf(settings.seconds(timeout)).coerceAtLeast(0))
         }
 
+        resolved = ResolvedAddress(address, findViewById(R.id.resolved), Network.get(this))
+        findViewById<Button>(R.id.dns_overrides).setOnClickListener {
+            startActivity(Intent(this, DnsOverridesActivity::class.java))
+        }
         findViewById<Button>(R.id.save).setOnClickListener { if (isValid()) save() }
         testButton.setOnClickListener { if (runningTest != null) stopTest() else if (isValid()) startTest() }
         findViewById<Button>(R.id.clear_usage).setOnClickListener {
@@ -62,10 +68,12 @@ class SettingsActivity : Activity() {
     override fun onResume() {
         super.onResume()
         showUsage()
+        resolved.refresh() // the overrides or the network may have changed
     }
 
     override fun onDestroy() {
         stopTest()
+        resolved.stop()
         super.onDestroy()
     }
 
@@ -93,11 +101,12 @@ class SettingsActivity : Activity() {
         val config = Settings.config(address.text.toString(), model.text.toString(), ::chosen) ?: return
         val cancellation = Cancellation()
         runningTest = cancellation
+        resolved.refresh()
         testButton.setText(R.string.test_stop)
         testResult.setText(R.string.test_running)
         thread {
             val text = try {
-                ConnectionTest().run(config, cancellation).joinToString("\n") { describe(it) }
+                ConnectionTest(LlmBackend(Network.get(this))).run(config, cancellation).joinToString("\n") { describe(it) }
             } catch (_: CancelledException) {
                 return@thread
             }

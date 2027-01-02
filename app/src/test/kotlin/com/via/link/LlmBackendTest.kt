@@ -7,6 +7,7 @@ import com.via.link.client.ChatOptions
 import com.via.link.client.Reason
 import com.via.link.client.Role
 import com.via.link.ipc.ChatCodec
+import okhttp3.Dns
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -17,9 +18,8 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import java.net.HttpURLConnection
+import java.net.InetAddress
 import java.net.InetSocketAddress
-import java.net.URL
 import java.net.UnknownHostException
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
@@ -36,19 +36,19 @@ class LlmBackendTest {
     private val received = CopyOnWriteArrayList<Received>()
     private val finish = CountDownLatch(1)
     private var answer: (HttpExchange) -> Unit = { it.answer(200, """{"status":"ok"}""") }
-    private var lookups = 0
     private var failingLookups = 0
     private var failingConnections = 0
 
+    private val loopback = listOf(InetAddress.getByName("127.0.0.1"))
+
+    private fun network(system: Dns) = Network(emptyList(), system) {
+        plainHttp { if (failingConnections-- > 0) 1 else server.address.port } // nothing listens on port 1
+    }
+
     private val backend = LlmBackend(
-        open = { url ->
-            assertEquals("https", url.protocol)
-            val port = if (failingConnections-- > 0) 1 else server.address.port // nothing listens on port 1
-            URL("http://127.0.0.1:$port${url.file}").openConnection() as HttpURLConnection
-        },
-        resolve = {
-            lookups++
+        network {
             if (failingLookups-- > 0) throw UnknownHostException()
+            loopback
         },
         dnsRetryDelayMs = 1,
     )
@@ -129,10 +129,9 @@ class LlmBackendTest {
     @Test fun `failed lookup or connection is tried once more`() {
         failingLookups = 1
         assertEquals(Health.READY, health())
-        assertEquals(2, lookups)
         failingLookups = 2
         assertFails(Reason.DNS) { health() }
-        assertEquals(4, lookups)
+        assertEquals("not tried more than twice", 0, failingLookups)
         failingLookups = 0
         failingConnections = 1
         assertEquals(Health.READY, health())
@@ -187,10 +186,16 @@ class LlmBackendTest {
     }
 
     @Test fun `status check has a limit for everything together`() {
-        fun limited(resolve: (String) -> Unit) = LlmBackend(
-            open = { URL("http://127.0.0.1:${server.address.port}${it.file}").openConnection() as HttpURLConnection },
-            resolve = resolve, dnsRetryDelayMs = 1, healthLimitMs = 2500,
-        )
+        fun limited(lookUp: () -> Unit): LlmBackend {
+            var known = 0L
+            val system = Dns {
+                // like Android, which remembers a result for 2 s
+                if (System.nanoTime() - known > 2e9) lookUp()
+                known = System.nanoTime()
+                loopback
+            }
+            return LlmBackend(network(system), dnsRetryDelayMs = 1, healthLimitMs = 2500)
+        }
         val slow = LlmConfig(config.address, config.model, 1400, 1000, 1500)
         answer = { finish.await(10, TimeUnit.SECONDS) }
         // the second try only gets what is left: 1.1 s instead of 1.4 s

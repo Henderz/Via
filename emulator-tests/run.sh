@@ -13,6 +13,7 @@ client_test=testclient/build/outputs/apk/androidTest/debug/testclient-debug-andr
 # the emulator's fixed address for the computer it runs on
 right=https://10.0.2.2:8443
 wrong_name=https://10.0.2.2:8444
+named=https://llm.invalid:8445
 
 [[ $(adb shell getprop ro.kernel.qemu) == 1 || $(adb shell getprop ro.boot.qemu) == 1 ]] || { echo "This is not an emulator"; exit 1; }
 
@@ -42,6 +43,8 @@ certificate() { # name, subjectAltName
 }
 certificate right IP:10.0.2.2
 certificate wrong DNS:other.example.com
+# the top-level domain "invalid" never exists, so this name only works with a DNS override
+certificate named DNS:llm.invalid
 
 touch "$work/events.log"
 python3 emulator-tests/fake_llama.py "$work" &
@@ -70,7 +73,15 @@ run com.via.link ServerTest#connection -e address "$wrong_name" -e expected CERT
 run com.via.link ServerTest#connection -e address "https://10.0.2.2:8449" -e expected ADDRESS-UNREACHABLE-null
 run com.via.link ServerTest#connection -e address "https://missing.invalid" -e expected ADDRESS-DNS-null
 
-run com.via.link ServerTest#configure -e address "$right"
+run com.via.link ServerTest#connection -e address "$named" -e expected ADDRESS-DNS-null
+run com.via.link ServerTest#connection -e address "$named" -e override llm.invalid=10.0.2.2 -e expected passed
+run com.via.link ServerTest#connection -e address "$named" -e override "'*.invalid=10.0.2.2'" -e expected passed
+# the certificate must still fit the name, not only the IP address
+run com.via.link ServerTest#connection -e address "https://other.invalid:8445" -e override other.invalid=10.0.2.2 \
+  -e expected CERTIFICATE-CERTIFICATE-WRONG_NAME
+
+# from here on, the service itself uses an override
+run com.via.link ServerTest#configure -e address "$named" -e override llm.invalid=10.0.2.2
 run com.via.link.testclient SameKeyTest
 wait_for "started hang cancel"
 wait_for "closed hang cancel"
@@ -95,6 +106,7 @@ run com.via.link ServerTest#usage
 echo "== both apps open"
 adb logcat -b crash -c
 adb shell am start -W -n com.via.link/.SettingsActivity | grep -q "Status: ok"
+adb shell am start -W -n com.via.link/.DnsOverridesActivity | grep -q "Status: ok" # works because of adb root
 adb shell am start -W -n com.via.link.testclient/.MainActivity | grep -q "Status: ok"
 sleep 2
 if adb logcat -b crash -d | grep -F com.via.link; then echo "FAILED: an app crashed"; exit 1; fi

@@ -7,7 +7,7 @@ import com.via.link.client.Role
 import com.via.link.ipc.ChatCodec
 
 /** "Test connection" in the settings. Always reports all steps, later ones as NOT_RUN if an earlier one fails. */
-internal class ConnectionTest(private val backend: LlmBackend = LlmBackend()) {
+internal class ConnectionTest(private val backend: LlmBackend) {
     enum class Step { ADDRESS, CERTIFICATE, HEALTH, CHAT }
     enum class Outcome { PASSED, FAILED, NOT_RUN }
     class Result(val step: Step, val outcome: Outcome, val reason: Reason? = null, val certificate: CertificateProblem? = null)

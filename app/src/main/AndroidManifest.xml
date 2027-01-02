@@ -27,6 +27,14 @@
             </intent-filter>
         </activity>
 
+        <!-- Handles rotation itself, so that a half-finished entry isn't lost -->
+        <activity
+            android:name=".DnsOverridesActivity"
+            android:label="@string/dns_overrides"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden"
+            android:windowSoftInputMode="adjustResize"
+            android:exported="false" />
+
         <!-- Exported without a permission on purpose: CallerGate checks the caller's signature on every single call.
              A custom permission would not be checked again after binding. -->
         <service

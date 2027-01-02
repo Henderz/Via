@@ -15,6 +15,8 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowLooper
+import java.util.concurrent.TimeUnit
 
 @RunWith(RobolectricTestRunner::class)
 class SettingsActivityTest {
@@ -70,6 +72,30 @@ class SettingsActivityTest {
         tap(R.id.save)
         assertNull(edit(R.id.address).error)
         assertEquals("your-model-name", Settings(activity).llm()?.model)
+    }
+
+    @Test fun `shows the IP address and where it comes from`() {
+        val network = Network.get(activity)
+        fun shown(): String {
+            val output = activity.findViewById<TextView>(R.id.resolved)
+            repeat(100) {
+                ShadowLooper.idleMainLooper(1500, TimeUnit.MILLISECONDS)
+                if (output.text.contains("IP address:")) return output.text.toString()
+                Thread.sleep(50)
+            }
+            return output.text.toString()
+        }
+        try {
+            network.setOverrides(listOf(DnsOverride("*.example.com", "192.0.2.1")))
+            edit(R.id.address).setText("https://llm.example.com/v1")
+            assertEquals("IP address: 192.0.2.1 (from your DNS overrides)", shown())
+            edit(R.id.address).setText("https://localhost")
+            assertTrue(shown(), shown().endsWith("(from the system's DNS)"))
+            edit(R.id.address).setText("https://192.0.2.7")
+            assertEquals("IP address: 192.0.2.7 (no DNS needed)", shown())
+        } finally {
+            network.setOverrides(emptyList())
+        }
     }
 
     @Test fun `shows and clears recent use`() {

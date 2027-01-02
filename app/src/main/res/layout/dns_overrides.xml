@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- fitsSystemWindows replaces the padding of its own view, so the padding is one level below -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fitsSystemWindows="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:paddingHorizontal="16dp">
+
+        <ListView
+            android:id="@+id/entries"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1" />
+
+        <TextView
+            android:id="@+id/empty"
+            style="@style/Label"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:text="@string/dns_empty" />
+
+        <TextView
+            style="@style/Label"
+            android:text="@string/dns_note" />
+
+        <Button
+            android:id="@+id/add"
+            style="@style/Control"
+            android:layout_marginVertical="8dp"
+            android:text="@string/dns_add" />
+    </LinearLayout>
+</FrameLayout>
