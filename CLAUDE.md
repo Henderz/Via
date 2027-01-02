@@ -21,7 +21,9 @@ The first client is the keyboard Vox. Must run on Android 12.
 - Ready is HTTP 200 with `{"status":"ok"}`, 503 means loading, anything else is unavailable with a reason.
 - Retry once, because DNS sometimes fails. Android remembers a failed lookup for 2 s, so wait longer than that.
   Never retry a chat after it was sent, or the reply would be generated twice.
-- Turn thinking off where supported, and never return reasoning as the reply.
+- Turn thinking off where supported, and never return reasoning as the reply. That needs `enable_thinking: false` and
+  `reasoning_effort: "none"`, because some models refuse the first if the server was started with an effort.
+  The owner can choose to leave it to the server instead. Apps can't change it.
 - Cancel when the client asks for it or dies, which closes the connection, so that the server stops generating.
 - Text goes through pipes, because Android limits normal service calls to about 1 MB.
 - A status check takes at most 8 s in total, including the retry. Apps can set their own limit for a reply, up to 10 min,

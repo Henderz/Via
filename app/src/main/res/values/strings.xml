@@ -8,6 +8,12 @@
     <string name="model">Model name</string>
     <string name="model_hint" translatable="false">your-model-name</string>
     <string name="model_missing">Enter the model name</string>
+    <string name="thinking">Thinking</string>
+    <string name="thinking_off">Off</string>
+    <string name="thinking_server">Leave it to the server</string>
+    <string name="thinking_note">Off is faster. Choose the other one if your model refuses to turn thinking off. Apps never get the model\'s thoughts.</string>
+    <string name="thinking_hint">The server\'s console shows the reason. If it is about thinking or reasoning, change Thinking above.</string>
+    <string name="with_http_code">%1$s (HTTP %2$d)</string>
     <string name="timeout_status">Time limit for each try of a status check</string>
     <string name="timeout_connect">Time limit for connecting</string>
     <string name="timeout_reply">Time limit for the full reply, unless an app sets its own</string>

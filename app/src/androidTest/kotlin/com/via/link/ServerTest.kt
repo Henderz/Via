@@ -20,7 +20,7 @@ class ServerTest {
     }
 
     @Test fun connection() {
-        val results = ConnectionTest(LlmBackend(Network(overrides))).run(Settings.config(address, "your-model-name") { it.recommended }!!, Cancellation())
+        val results = ConnectionTest(LlmBackend(Network(overrides))).run(Settings.config(address, "your-model-name", Thinking.OFF) { it.recommended }!!, Cancellation())
         val failed = results.find { it.outcome == ConnectionTest.Outcome.FAILED }
         assertEquals(arguments.getString("expected"), failed?.run { "$step-$reason-$certificate" } ?: "passed")
     }

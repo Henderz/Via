@@ -218,11 +218,24 @@ class LlmBackendTest {
         assertEquals(listOf("ViaLink"), sent.headers["User-agent"])
         assertFalse(sent.headers.containsKey("Authorization"))
         val json = JSONObject(sent.body)
-        assertEquals(setOf("model", "messages", "stream", "chat_template_kwargs", "max_tokens", "temperature", "top_p"), json.keys().asSequence().toSet())
+        assertEquals(setOf("model", "messages", "stream", "chat_template_kwargs", "reasoning_effort", "max_tokens", "temperature", "top_p"), json.keys().asSequence().toSet())
         assertEquals("your-model-name", json.get("model"))
         assertEquals(false, json.get("stream"))
         assertEquals(false, json.getJSONObject("chat_template_kwargs").get("enable_thinking"))
+        assertEquals("clears the server's own effort, which can conflict", "none", json.get("reasoning_effort"))
         assertEquals("""[{"role":"system","content":"sys"},{"role":"user","content":"hi"}]""", json.getJSONArray("messages").toString())
+    }
+
+    @Test fun `thinking can be left to the server`() {
+        content("<think>secret</think>Hello", extra = ""","reasoning_content":"secret"""")
+        val server = LlmConfig(config.address, config.model, 1000, 1000, 1500, Thinking.SERVER)
+        assertEquals("Hello", backend.chat(server, request, Cancellation()).text)
+        assertEquals(setOf("model", "messages", "stream"), JSONObject(received.single().body).keys().asSequence().toSet())
+    }
+
+    @Test fun `connection test knows the HTTP code`() {
+        answer = { if (it.requestURI.path == "/health") it.answer(200, """{"status":"ok"}""") else it.answer(500, "") }
+        assertEquals(500, ConnectionTest(backend).run(config, Cancellation()).last().httpCode)
     }
 
     @Test fun `too long conversation has its own reason`() {

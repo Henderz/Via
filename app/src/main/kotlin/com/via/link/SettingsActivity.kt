@@ -23,6 +23,7 @@ class SettingsActivity : Activity() {
     private lateinit var address: EditText
     private lateinit var model: EditText
     private lateinit var timeouts: Map<Timeout, Spinner>
+    private lateinit var thinking: Spinner
     private lateinit var testButton: Button
     private lateinit var testResult: TextView
     private lateinit var resolved: ResolvedAddress
@@ -45,10 +46,11 @@ class SettingsActivity : Activity() {
         )
         address.setText(settings.address)
         model.setText(settings.model)
+        thinking = findViewById(R.id.thinking)
+        show(thinking, listOf(getString(R.string.recommended, getString(R.string.thinking_off)), getString(R.string.thinking_server)))
+        thinking.setSelection(settings.thinking.ordinal)
         timeouts.forEach { (timeout, spinner) ->
-            spinner.adapter = ArrayAdapter(this, R.layout.choice,
-                timeout.choices.map { label(it, it == timeout.recommended) })
-                .apply { setDropDownViewResource(R.layout.choice_in_list) }
+            show(spinner, timeout.choices.map { label(it, it == timeout.recommended) })
             spinner.setSelection(timeout.choices.indexOf(settings.seconds(timeout)).coerceAtLeast(0))
         }
 
@@ -77,6 +79,12 @@ class SettingsActivity : Activity() {
         super.onDestroy()
     }
 
+    private fun show(spinner: Spinner, choices: List<String>) {
+        spinner.adapter = ArrayAdapter(this, R.layout.choice, choices).apply { setDropDownViewResource(R.layout.choice_in_list) }
+    }
+
+    private fun chosenThinking() = Thinking.entries[thinking.selectedItemPosition]
+
     private fun label(seconds: Int, recommended: Boolean): String {
         val time = if (seconds < 120) resources.getQuantityString(R.plurals.seconds, seconds, seconds)
         else resources.getQuantityString(R.plurals.minutes, seconds / 60, seconds / 60)
@@ -92,13 +100,13 @@ class SettingsActivity : Activity() {
     }
 
     private fun save() {
-        settings.save(address.text.toString(), model.text.toString(), Timeout.entries.associateWith(::chosen))
+        settings.save(address.text.toString(), model.text.toString(), Timeout.entries.associateWith(::chosen), chosenThinking())
         Toast.makeText(this, R.string.saved, Toast.LENGTH_SHORT).show()
     }
 
     /** Uses what is on the screen, also if it isn't saved yet. */
     private fun startTest() {
-        val config = Settings.config(address.text.toString(), model.text.toString(), ::chosen) ?: return
+        val config = Settings.config(address.text.toString(), model.text.toString(), chosenThinking(), ::chosen) ?: return
         val cancellation = Cancellation()
         runningTest = cancellation
         resolved.refresh()
@@ -137,8 +145,16 @@ class SettingsActivity : Activity() {
         return when (result.outcome) {
             ConnectionTest.Outcome.PASSED -> getString(R.string.step_passed, step)
             ConnectionTest.Outcome.NOT_RUN -> getString(R.string.step_not_run, step)
-            ConnectionTest.Outcome.FAILED -> getString(R.string.step_failed, step, getString(explain(result)))
+            ConnectionTest.Outcome.FAILED -> getString(R.string.step_failed, step, explanation(result))
         }
+    }
+
+    private fun explanation(result: ConnectionTest.Result): String {
+        val text = getString(explain(result))
+        if (result.reason != Reason.SERVER_ERROR || result.httpCode == null) return text
+        val withCode = getString(R.string.with_http_code, text, result.httpCode)
+        val mayBeThinking = result.step == ConnectionTest.Step.CHAT && result.httpCode in listOf(400, 500)
+        return if (mayBeThinking) withCode + "\n" + getString(R.string.thinking_hint) else withCode
     }
 
     private fun explain(result: ConnectionTest.Result): Int = when (result.certificate) {

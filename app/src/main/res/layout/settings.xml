@@ -46,6 +46,21 @@
 
         <TextView
             style="@style/Label"
+            android:labelFor="@id/thinking"
+            android:text="@string/thinking" />
+
+        <Spinner
+            android:id="@+id/thinking"
+            style="@style/Control"
+            android:popupBackground="@color/popup" />
+
+        <TextView
+            style="@style/Label"
+            android:layout_marginTop="0dp"
+            android:text="@string/thinking_note" />
+
+        <TextView
+            style="@style/Label"
             android:labelFor="@id/timeout_status"
             android:text="@string/timeout_status" />
 

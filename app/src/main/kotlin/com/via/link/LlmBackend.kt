@@ -37,7 +37,7 @@ import javax.net.ssl.SSLPeerUnverifiedException
 internal enum class CertificateProblem { NOT_TRUSTED, EXPIRED, WRONG_NAME, NO_HTTPS }
 
 /** Never has the original exception as its cause, because that can contain the server's address or text. */
-internal class BackendException(val reason: Reason, val certificate: CertificateProblem? = null) : Exception(reason.name)
+internal class BackendException(val reason: Reason, val certificate: CertificateProblem? = null, val httpCode: Int? = null) : Exception(reason.name)
 
 internal class CancelledException : Exception()
 
@@ -64,7 +64,7 @@ internal class LlmBackend(
     }
 
     fun chat(config: LlmConfig, request: ChatCodec.Request, cancellation: Cancellation): ChatCodec.Reply {
-        val body = requestBody(config.model, request)
+        val body = requestBody(config, request)
         // an app can choose its own limit, this is never sent to the server
         val replyTimeoutMs = request.options.replyTimeoutSeconds?.let { it * 1000 } ?: config.replyTimeoutMs
         val response = retryOnce(cancellation) {
@@ -74,17 +74,20 @@ internal class LlmBackend(
         return parseReply(response)
     }
 
-    private fun requestBody(model: String, request: ChatCodec.Request): ByteArray {
+    private fun requestBody(config: LlmConfig, request: ChatCodec.Request): ByteArray {
         val messages = JSONArray()
         for (message in request.messages) {
             messages.put(JSONObject().put("role", message.role.wire).put("content", message.text))
         }
         val json = JSONObject()
-            .put("model", model)
+            .put("model", config.model)
             .put("messages", messages)
             .put("stream", false)
-            // turns thinking off, models that don't support it ignore this
-            .put("chat_template_kwargs", JSONObject().put("enable_thinking", false))
+        if (config.thinking == Thinking.OFF) {
+            // Both are needed: the first is for older servers. The second also clears an effort that the server was started
+            // with, because some models answer "thinking off" together with an effort with an error
+            json.put("chat_template_kwargs", JSONObject().put("enable_thinking", false)).put("reasoning_effort", "none")
+        }
         request.options.maxTokens?.let { json.put("max_tokens", it) }
         request.options.temperature?.let { json.put("temperature", it) }
         request.options.topP?.let { json.put("top_p", it) }
@@ -113,7 +116,7 @@ internal class LlmBackend(
             response.code == 413 -> Reason.TOO_LARGE
             else -> Reason.SERVER_ERROR
         }
-        return BackendException(reason)
+        return BackendException(reason, httpCode = response.code)
     }
 
     /** Retries only if nothing was sent or if it is a status check, so that no reply is generated twice. */

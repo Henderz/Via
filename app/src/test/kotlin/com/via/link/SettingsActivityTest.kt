@@ -98,6 +98,19 @@ class SettingsActivityTest {
         }
     }
 
+    @Test fun `thinking is saved`() {
+        val choice = activity.findViewById<Spinner>(R.id.thinking)
+        assertEquals("Off (recommended)", choice.selectedItem)
+        edit(R.id.address).setText("https://llm.example.com")
+        edit(R.id.model).setText("your-model-name")
+        choice.setSelection(1)
+        assertEquals("Leave it to the server", choice.selectedItem)
+        tap(R.id.save)
+        assertEquals(Thinking.SERVER, Settings(activity).thinking)
+        val reopened = Robolectric.setupActivity(SettingsActivity::class.java)
+        assertEquals(1, reopened.findViewById<Spinner>(R.id.thinking).selectedItemPosition)
+    }
+
     @Test fun `shows and clears recent use`() {
         UsageLog(activity).add("llm", "com.example.app")
         val shown = Robolectric.setupActivity(SettingsActivity::class.java)

@@ -9,7 +9,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 folder = sys.argv[1]
-ALLOWED = {"model", "messages", "stream", "chat_template_kwargs", "max_tokens", "temperature", "top_p"}
+ALLOWED = {"model", "messages", "stream", "chat_template_kwargs", "reasoning_effort", "max_tokens", "temperature", "top_p"}
 
 
 def event(text):
@@ -48,7 +48,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         if (self.path != "/v1/chat/completions" or not set(body) <= ALLOWED or body["model"] != "your-model-name"
-                or body["chat_template_kwargs"] != {"enable_thinking": False} or "Authorization" in self.headers):
+                or body["chat_template_kwargs"] != {"enable_thinking": False} or body["reasoning_effort"] != "none" or "Authorization" in self.headers):
             event("unexpected POST")
             return self.send(500, {})
         text = body["messages"][-1]["content"]

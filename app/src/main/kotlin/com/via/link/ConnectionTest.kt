@@ -10,7 +10,13 @@ import com.via.link.ipc.ChatCodec
 internal class ConnectionTest(private val backend: LlmBackend) {
     enum class Step { ADDRESS, CERTIFICATE, HEALTH, CHAT }
     enum class Outcome { PASSED, FAILED, NOT_RUN }
-    class Result(val step: Step, val outcome: Outcome, val reason: Reason? = null, val certificate: CertificateProblem? = null)
+    class Result(
+        val step: Step,
+        val outcome: Outcome,
+        val reason: Reason? = null,
+        val certificate: CertificateProblem? = null,
+        val httpCode: Int? = null,
+    )
 
     fun run(config: LlmConfig, cancellation: Cancellation): List<Result> {
         val results = mutableListOf<Result>()
@@ -38,7 +44,7 @@ internal class ConnectionTest(private val backend: LlmBackend) {
             backend.chat(config, SAMPLE, cancellation)
             pass(Step.CHAT)
         } catch (e: BackendException) {
-            results += Result(step, Outcome.FAILED, e.reason, e.certificate)
+            results += Result(step, Outcome.FAILED, e.reason, e.certificate, e.httpCode)
         }
         return results + Step.entries.drop(results.size).map { Result(it, Outcome.NOT_RUN) }
     }

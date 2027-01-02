@@ -36,6 +36,13 @@ class StorageTest {
         assertEquals(3_000, config.statusTimeoutMs)
     }
 
+    @Test fun `thinking is off until it is changed`() {
+        val settings = Settings(context)
+        assertEquals(Thinking.OFF, settings.thinking)
+        settings.save("https://llm.example.com", "your-model-name", emptyMap(), Thinking.SERVER)
+        assertEquals(Thinking.SERVER, Settings(context).llm()!!.thinking)
+    }
+
     @Test fun `value that can't be chosen anymore becomes the recommended one`() {
         Settings(context).save("https://llm.example.com", "your-model-name", mapOf(Timeout.STATUS to 10))
         assertEquals(3, Settings(context).seconds(Timeout.STATUS))
